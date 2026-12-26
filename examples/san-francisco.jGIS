@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "0.6.0",
+  "layers": {},
+  "sources": {},
+  "stories": {},
+  "viewState": {},
+  "layerTree": [],
+  "metadata": {
+    "jupytourPlaces": "[{\"name\": \"Alcatraz\", \"kind\": \"Lighthouse\", \"title\": \"Alcatraz Island Lighthouse\", \"text\": \"In June 1962 three prisoners left this island on a home-made raft. Nobody knows if they reached land.\", \"bearing\": 261.7, \"lng\": -122.42219, \"lat\": 37.82623}, {\"name\": \"Coit Tower\", \"kind\": \"Tower\", \"title\": \"Coit Tower\", \"text\": \"Now look back from the city. The prison is only 3 km away, across the water.\", \"bearing\": 331.4, \"lng\": -122.40583, \"lat\": 37.8025}, {\"name\": \"Battery Spencer\", \"kind\": \"Viewpoint\", \"title\": \"Golden Gate Bridge\", \"text\": \"A lookout above the north end of the bridge. When it opened in 1937, this was the longest suspension bridge in the world.\", \"bearing\": 135, \"lng\": -122.48172, \"lat\": 37.82751}]"
+  },
+  "options": {
+    "mapAdapter": "maplibre",
+    "latitude": 37.82623,
+    "longitude": -122.42219,
+    "zoom": 13,
+    "bearing": 261.7,
+    "pitch": 58,
+    "extent": null,
+    "projection": "EPSG:3857"
+  }
+}

@@ -48,7 +48,7 @@ This installs JupyterLab and JupyterGIS too.
 
 Already have a JupyterGIS map? Open it and press **Jupytour** in its toolbar. Your layers and Jupyter stay as they are.
 
-Three tours are ready to open in [`examples`](https://github.com/arjxn-py/jupytour/tree/main/examples): [Agra](https://github.com/arjxn-py/jupytour/blob/main/examples/agra.jGIS), [Everest](https://github.com/arjxn-py/jupytour/blob/main/examples/everest.jGIS) and [Paris](https://github.com/arjxn-py/jupytour/blob/main/examples/paris.jGIS).
+Six tours are ready to open in [`examples`](https://github.com/arjxn-py/jupytour/tree/main/examples): [Agra](https://github.com/arjxn-py/jupytour/blob/main/examples/agra.jGIS), [Everest](https://github.com/arjxn-py/jupytour/blob/main/examples/everest.jGIS), [Jaipur](https://github.com/arjxn-py/jupytour/blob/main/examples/jaipur.jGIS), [Paris](https://github.com/arjxn-py/jupytour/blob/main/examples/paris.jGIS), [Rio de Janeiro](https://github.com/arjxn-py/jupytour/blob/main/examples/rio.jGIS) and [San Francisco](https://github.com/arjxn-py/jupytour/blob/main/examples/san-francisco.jGIS).
 
 ## Good to know
 
