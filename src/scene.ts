@@ -322,6 +322,10 @@ export class Scene {
     return ((this.heading.bearing % 360) + 360) % 360;
   }
 
+  get pitch(): number {
+    return this.heading.pitch;
+  }
+
   raise(lift: number, moving: boolean): void {
     if (lift === this.lift) {
       return;
@@ -361,7 +365,7 @@ export class Scene {
     return shown && x >= 0 && x <= clientWidth && y >= 0 && y <= clientHeight;
   }
 
-  look(towards?: Spot, duration = FLIGHT): void {
+  look(towards?: Spot, duration = FLIGHT, pitch = LEVEL): void {
     const from = this.camera();
     if (!this.looking) {
       this.before = {
@@ -374,7 +378,7 @@ export class Scene {
     if (towards && groundDistance(this.place, towards) > 0) {
       this.face(towards);
     } else {
-      this.turn(this.heading.bearing, LEVEL);
+      this.turn(this.heading.bearing, pitch);
     }
     void this.fly(from, () => this.eye(), duration);
   }
