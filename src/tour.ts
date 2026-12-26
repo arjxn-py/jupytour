@@ -17,7 +17,7 @@ export interface TourEvents {
 export class Tour {
   private readonly card: Card;
   private readonly events: TourEvents;
-  private stops: Stop[] = [];
+  stops: Stop[] = [];
   private index = 0;
   private source: Stops = () => [];
   private paused?: { source: Stops; index: number };
@@ -38,6 +38,10 @@ export class Tour {
     });
   }
 
+  get stop(): Stop | undefined {
+    return this.stops[this.index];
+  }
+
   get isOpen(): boolean {
     return this.stops.length > 0;
   }
@@ -52,6 +56,10 @@ export class Tour {
 
   set looking(looking: boolean) {
     this.card.looking = looking;
+  }
+
+  answer(question: string, answer = '', reason = ''): void {
+    this.card.answer(question, answer, reason);
   }
 
   open(source: Stops, index = 0): void {

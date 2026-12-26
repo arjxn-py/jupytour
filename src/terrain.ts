@@ -26,6 +26,10 @@ const REFRACTION = 0.13;
 const BEND = (1 - REFRACTION) / (2 * EARTH_RADIUS);
 const MAX_TILES = 120;
 
+export function keyOf({ lng, lat }: Place): string {
+  return `${lng},${lat}`;
+}
+
 export function project({ lng, lat }: Place): Point {
   const sin = Math.sin((lat * Math.PI) / 180);
   return {

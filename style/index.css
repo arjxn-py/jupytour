@@ -870,6 +870,10 @@
   color: var(--jp-ui-font-color2);
 }
 
+.jp-Jupytour-verdict {
+  margin: 6px 0;
+}
+
 .jp-Jupytour-cardText {
   display: -webkit-box;
   margin: 6px 0;
