@@ -15,8 +15,8 @@ import {
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-import { MONUMENTS, type Monument } from './monuments';
-import { EARTH_RADIUS, groundDistance, moved, project, WORLD, type Place } from './terrain';
+import { MONUMENTS, monumentsLoaded, type Monument } from './monuments';
+import { EARTH_RADIUS, groundDistance, moved, project, TILE_TIMEOUT, WORLD, type Place } from './terrain';
 
 const RANGE = 15_000;
 const MIN_ZOOM = 12;
@@ -32,8 +32,9 @@ interface Model {
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-async function load(url: URL): Promise<Model> {
-  const { scene: group } = await loader.loadAsync(url.href);
+async function load(url: string): Promise<Model> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(TILE_TIMEOUT) });
+  const { scene: group } = await loader.parseAsync(await response.arrayBuffer(), '');
   const materials: MeshLambertMaterial[] = [];
   group.traverse(node => {
     if (node instanceof Mesh) {
@@ -66,6 +67,7 @@ export class Models {
         context: gl as WebGL2RenderingContext
       });
       this.renderer.autoClear = false;
+      void monumentsLoaded.then(() => map.triggerRepaint());
     },
     onRemove: () => this.renderer.dispose(),
     render: (_, { defaultProjectionData }) => this.render(defaultProjectionData.fallbackMatrix)
