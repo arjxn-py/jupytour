@@ -4,7 +4,7 @@ import { PbfReader } from 'pbf';
 import type { Map as MapLibre, RequestTransformFunction } from 'maplibre-gl';
 
 import { covers, type Ring } from './buildings';
-import { MONUMENTS, type Monument } from './monuments';
+import { MONUMENTS, monumentsLoaded, type Monument } from './monuments';
 import { metresPerPixel, project, TILE_TIMEOUT, WORLD } from './terrain';
 
 const TILE_PATH = /\/planet\/latest\/(\d+)\/(\d+)\/(\d+)\.pbf$/;
@@ -86,7 +86,7 @@ export function replaceMonuments(map: MapLibre): () => void {
       return Math.min(...xs) < 1 && Math.max(...xs) > 0 && Math.min(...ys) < 1 && Math.max(...ys) > 0;
     });
   const edit = async (url: string, z: number, x: number, y: number) => {
-    const data = await download(url);
+    const [data] = await Promise.all([download(url), monumentsLoaded]);
     const parts = hasMonument(z, x, y) ? withoutMonuments(data, z, x, y) : [data];
     return URL.createObjectURL(new Blob(parts));
   };
