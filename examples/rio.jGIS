@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "0.6.0",
+  "layers": {},
+  "sources": {},
+  "stories": {},
+  "viewState": {},
+  "layerTree": [],
+  "metadata": {
+    "jupytourPlaces": "[{\"name\": \"Sugarloaf Mountain\", \"kind\": \"Peak\", \"title\": \"Sugarloaf Mountain\", \"text\": \"It takes two cable cars to get up here. Christ the Redeemer stands on the far hill, 5.5 km away.\", \"bearing\": 267.1, \"lng\": -43.15667, \"lat\": -22.94944}, {\"name\": \"Christ the Redeemer\", \"kind\": \"Place of worship\", \"title\": \"Christ the Redeemer (statue)\", \"text\": \"It took nine years to build and opened in 1931. The statue faces east, so this is what it looks at.\", \"bearing\": 87.1, \"lng\": -43.21046, \"lat\": -22.95192}, {\"name\": \"Copacabana Beach\", \"kind\": \"Beach\", \"title\": \"Copacabana, Rio de Janeiro\", \"text\": \"Down at the beach, look for the statue again.\", \"bearing\": 305.7, \"lng\": -43.18165, \"lat\": -22.97096}]"
+  },
+  "options": {
+    "mapAdapter": "maplibre",
+    "latitude": -22.94944,
+    "longitude": -43.15667,
+    "zoom": 13,
+    "bearing": 267.1,
+    "pitch": 58,
+    "extent": null,
+    "projection": "EPSG:3857"
+  }
+}

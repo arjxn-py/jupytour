@@ -1,9 +1,11 @@
 import { Sanitizer } from '@jupyterlab/apputils';
 import type { Map as MapLibre } from 'maplibre-gl';
 
+import { MODELS } from './monuments';
 import { element } from './pin';
 
 const sanitizer = new Sanitizer();
+const MODEL_CREDIT = `<a href="${MODELS}" target="_blank">3D models</a>`;
 
 export function showCredits(container: HTMLElement, map: MapLibre): () => void {
   const node = element('credits');
@@ -17,7 +19,7 @@ export function showCredits(container: HTMLElement, map: MapLibre): () => void {
       const { attribution } = (id && map.getSource(id)) || {};
       return attribution ? [sanitizer.sanitize(attribution)] : [];
     });
-    node.innerHTML = [...new Set(credits)].join(' | ');
+    node.innerHTML = [...new Set(credits), MODEL_CREDIT].join(' | ');
   };
   const listeners = [
     map.on('styledata', write),

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "0.6.0",
+  "layers": {},
+  "sources": {},
+  "stories": {},
+  "viewState": {},
+  "layerTree": [],
+  "metadata": {
+    "jupytourPlaces": "[{\"name\": \"Nahargarh Fort\", \"kind\": \"Castle\", \"title\": \"Nahargarh Fort\", \"text\": \"Jai Singh, the king who founded Jaipur, had this fort built as a retreat in 1734. His city is right below.\", \"bearing\": 144.3, \"lng\": 75.81583, \"lat\": 26.9375}, {\"name\": \"Hawa Mahal\", \"kind\": \"Palace\", \"title\": \"Hawa Mahal\", \"text\": \"A palace with 953 small windows, so royal women could watch the street without being seen. The fort is up on the hill.\", \"bearing\": 324.3, \"lng\": 75.82672, \"lat\": 26.924}, {\"name\": \"Jal Mahal\", \"kind\": \"Palace\", \"title\": \"Jal Mahal\", \"text\": \"A palace in the middle of a lake. When the lake is full, the lower four floors are under water.\", \"bearing\": 239.6, \"lng\": 75.84611, \"lat\": 26.95333}]"
+  },
+  "options": {
+    "mapAdapter": "maplibre",
+    "latitude": 26.9375,
+    "longitude": 75.81583,
+    "zoom": 13,
+    "bearing": 144.3,
+    "pitch": 58,
+    "extent": null,
+    "projection": "EPSG:3857"
+  }
+}

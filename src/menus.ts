@@ -1,4 +1,4 @@
-import { caretDownEmptyIcon, jupyterFaviconIcon, keyboardIcon, searchIcon } from '@jupyterlab/ui-components';
+import { caretDownEmptyIcon, jupyterFaviconIcon, keyboardIcon, searchIcon, shareIcon } from '@jupyterlab/ui-components';
 
 import { COMPANY, Company, type CompanyEvents } from './company';
 import { element } from './pin';
@@ -9,6 +9,7 @@ import type { Place } from './terrain';
 
 export interface MenuEvents extends CompanyEvents {
   goTo(destination: Destination): void;
+  share(): void;
   showSatellite(shown: boolean): void;
   showSight(shown: boolean): void;
   toggleJupyter?(): void;
@@ -35,6 +36,7 @@ const TEMPLATE = `
     <ul class="jp-Jupytour-destinations">${POSTCARDS.join('')}</ul>
   </section>
   ${COMPANY}
+  <button type="button" class="jp-Jupytour-share" title="Share this view">${shareIcon.svgstr}</button>
   <button type="button" title="Map style">${LAYERS}</button>
   <section class="jp-Jupytour-menu" popover autofocus tabindex="-1" data-lm-suppress-shortcuts aria-label="Map style">
     <h3>Map style</h3>
@@ -89,6 +91,7 @@ export class Menus {
     this.postcards.forEach((postcard, i) => {
       postcard.onclick = () => this.goTo(DESTINATIONS[i]);
     });
+    this.find('share').onclick = () => events.share();
     const satellite = this.find<HTMLInputElement>('satellite');
     const sight = this.find<HTMLInputElement>('sight');
     satellite.onchange = () => events.showSatellite(satellite.checked);

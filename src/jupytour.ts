@@ -1,4 +1,5 @@
 import type { IJupyterGISModel } from '@jupytergis/schema';
+import { Clipboard } from '@jupyterlab/apputils';
 import type { ServerConnection } from '@jupyterlab/services';
 import type { CameraOptions, Map as MapLibre } from 'maplibre-gl';
 
@@ -18,6 +19,7 @@ import { hidePosition } from './privacy';
 import type { FromServer, Person } from './protocol';
 import { Scene } from './scene';
 import { hasImagery, type Imagery } from './scenery';
+import { linkTo, takeSharedView } from './share';
 import { EYE, MAX_LATITUDE, RANGE, bearing, groundDistance, keyOf, metresPerPixel, moved, ZOOM, type Place } from './terrain';
 import { stayAboveToasts } from './toasts';
 import { Tour } from './tour';
@@ -45,7 +47,7 @@ const SHARP = 1;
 const MOVING = 3;
 
 type Standing = Place & { name: string | null; bearing?: number };
-type Start = Standing & { zoom: number; climb?: Climb };
+type Start = Standing & { zoom: number; climb?: Climb; lift?: number; pitch?: number };
 type Asked = Omit<LightRequest, 'id' | 'lift' | 'bearing' | 'targets'> & { name: string | null };
 
 export interface JupytourOptions {
@@ -158,6 +160,7 @@ export class Jupytour {
       goTo: destination => this.goTo(destination),
       lookAt: id => this.scene.look(this.people.find(person => person.id === id)),
       send: (type, text) => this.send(type, text),
+      share: () => this.share(),
       showSatellite: shown => (this.scene.satellite = shown),
       showSight: shown => (this.scene.shaded = shown),
       toggleJupyter
@@ -231,16 +234,16 @@ export class Jupytour {
     );
     this.worker.onmessage = ({ data }: MessageEvent<LightResult>) => this.lit(data);
     this.scene.travel(start, start.zoom);
+    void this.standAt(start, start.name, start.climb);
     if (inView) {
-      this.lookNext = true;
-      this.scene.look(undefined, 0);
+      this.lookNext = start.pitch === undefined;
+      this.scene.look(undefined, 0, start.pitch);
       if (isNew) {
         this.tray.welcome();
       }
     } else if (isNew && this.camera.zoom! < CLOSE_ZOOM) {
       this.message.show('Your map was zoomed out, so this starts at a famous place. To stand on your own map, zoom in first.');
     }
-    void this.standAt(start, start.name, start.climb);
   }
 
   stop(): void {
@@ -267,6 +270,10 @@ export class Jupytour {
   }
 
   private start(resume: boolean, inView: boolean): Start {
+    const shared = inView && takeSharedView();
+    if (shared) {
+      return { ...shared, name: null, zoom: RESUME_ZOOM };
+    }
     const zoom = this.map.getZoom();
     const { lng, lat } = this.map.getCenter();
     const saved = localStorage.getItem(this.storageKey);
@@ -317,6 +324,12 @@ export class Jupytour {
     void highlightsAt(destination);
     this.scene.travel({ bearing: 0, ...destination }, destination.zoom);
     void this.standAt(destination, destination.name);
+  }
+
+  private share(): void {
+    const { bearing, pitch } = this.scene;
+    Clipboard.copyToSystem(linkTo({ ...this.place, lift: this.lift, bearing, pitch }));
+    this.message.show('Link copied. It opens this view in the online demo.');
   }
 
   private look(): void {

@@ -48,12 +48,12 @@ This installs JupyterLab and JupyterGIS too.
 
 Already have a JupyterGIS map? Open it and press **Jupytour** in its toolbar. Your layers and Jupyter stay as they are.
 
-Three tours are ready to open in [`examples`](https://github.com/arjxn-py/jupytour/tree/main/examples): [Agra](https://github.com/arjxn-py/jupytour/blob/main/examples/agra.jGIS), [Everest](https://github.com/arjxn-py/jupytour/blob/main/examples/everest.jGIS) and [Paris](https://github.com/arjxn-py/jupytour/blob/main/examples/paris.jGIS).
+Six tours are ready to open in [`examples`](https://github.com/arjxn-py/jupytour/tree/main/examples): [Agra](https://github.com/arjxn-py/jupytour/blob/main/examples/agra.jGIS), [Everest](https://github.com/arjxn-py/jupytour/blob/main/examples/everest.jGIS), [Jaipur](https://github.com/arjxn-py/jupytour/blob/main/examples/jaipur.jGIS), [Paris](https://github.com/arjxn-py/jupytour/blob/main/examples/paris.jGIS), [Rio de Janeiro](https://github.com/arjxn-py/jupytour/blob/main/examples/rio.jGIS) and [San Francisco](https://github.com/arjxn-py/jupytour/blob/main/examples/san-francisco.jGIS).
 
 ## Good to know
 
 - Buildings come from OpenStreetMap. Where nobody has mapped them, or their height, they are missing or flat.
-- 51 landmarks, such as the Taj Mahal and the Eiffel Tower, have a detailed 3D model. The others are simple blocks.
+- Landmarks such as the Taj Mahal and the Eiffel Tower have a [detailed 3D model](https://arjxn-py.github.io/jupytour-models/). The others are simple blocks.
 - Trees are not part of the data, so a real view can be more blocked than the one you see here.
 - You can stand anywhere between 72° north and 72° south. What is in sight is worked out up to 30 km away.
 - The texts are in English.
@@ -69,7 +69,7 @@ Three tours are ready to open in [`examples`](https://github.com/arjxn-py/jupyto
 | Buildings, names and water | [OpenStreetMap](https://www.openstreetmap.org/copyright), through [OpenFreeMap](https://openfreemap.org) |
 | Search | [OpenStreetMap](https://www.openstreetmap.org/copyright), through [Nominatim](https://nominatim.org) |
 | Satellite photos | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9), under [Esri’s terms](https://www.esri.com/en-us/legal/terms/full-master-agreement) |
-| Landmark models | [3D Model Repository](https://3dmr.eu), CC0 |
+| Landmark models | [Jupytour models](https://github.com/arjxn-py/jupytour-models), most of them from the [3D Model Repository](https://3dmr.eu) |
 
 Photos of places in the pictures on this page: [Taj Mahal](https://commons.wikimedia.org/wiki/File:Taj_Mahal_%28Edited%29.jpeg) by Yann, edited by Jim Carter (CC BY-SA 4.0); [Agra Fort](https://commons.wikimedia.org/wiki/File:Agra_Fort_2.jpg) by Argha1812 (CC BY-SA 3.0); [Mehtab Bagh](https://commons.wikimedia.org/wiki/File:Mehtab_Bagh_facing_Taj_Mahal.JPG) by g.kaustav (CC BY-SA 3.0).
 
@@ -89,6 +89,16 @@ A tour is one small file, and every tour here opens in the online demo. Paste th
 Help me make a tour for Jupytour, which shows what you can really see from a place.
 Fork and clone https://github.com/arjxn-py/jupytour, then read AGENTS.md and follow it.
 Ask me which place I know well, and show me the tour before you open a pull request.
+```
+
+### Add a 3D model of a landmark
+
+The models are in [their own repository](https://github.com/arjxn-py/jupytour-models), and Jupytour loads them from there. Paste this into your coding agent:
+
+```text
+Help me make a 3D model of a famous place for Jupytour.
+Fork and clone https://github.com/arjxn-py/jupytour-models, then read AGENTS.md and follow it.
+Ask me which place I want, and show me the model before you open a pull request.
 ```
 
 ### Work on the code

@@ -1,6 +1,6 @@
 import { BUILT_RANGE, Buildings, FINE } from './buildings';
 import type { Climb, Stop } from './highlights';
-import { MONUMENTS, monumentAt } from './monuments';
+import { MONUMENTS, monumentAt, monumentsLoaded } from './monuments';
 import type { Light } from './scenery';
 import {
   EYE,
@@ -203,7 +203,10 @@ function widthOf(centre: Place, roofs: TileWindow): number {
 let front: Place | undefined;
 
 async function frontOf(place: Place): Promise<Standpoint | undefined> {
-  const close = await buildings.around(place, TOP_REACH + FRONT.widest);
+  const [close] = await Promise.all([
+    buildings.around(place, TOP_REACH + FRONT.widest),
+    monumentsLoaded
+  ]);
   const monument = monumentAt(place);
   const { lng, lat } = monument ?? highest(place, TOP_REACH, FINE, close);
   const centre = { lng, lat };
@@ -364,7 +367,7 @@ self.onmessage = async ({ data }: MessageEvent<LightRequest>) => {
     if (cell === 1) {
       self.postMessage({ id, ...(await land(spot)) } satisfies LightResult);
     }
-    ground = await terrain.around(place, RANGE);
+    [ground] = await Promise.all([terrain.around(place, RANGE), monumentsLoaded]);
   } catch (error) {
     fail(id, 'terrain', error);
     return;
