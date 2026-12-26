@@ -30,7 +30,7 @@ interface Box {
   bottom: number;
 }
 
-function away(metres: number): string {
+export function away(metres: number): string {
   const isFar = metres >= 1000;
   const distance = Number((isFar ? metres / 1000 : metres).toPrecision(2));
   return `${distance.toLocaleString('en')} ${isFar ? 'km' : 'm'}`;

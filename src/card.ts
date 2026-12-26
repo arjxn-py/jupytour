@@ -22,6 +22,7 @@ const TEMPLATE = `
       <h2></h2>
       <button type="button" class="jp-Jupytour-unfold"></button>
       <small></small>
+      <p class="jp-Jupytour-verdict" role="status"></p>
       <p class="jp-Jupytour-cardText"></p>
       <a class="jp-Jupytour-article" target="_blank" rel="noopener">Read more on Wikipedia</a>
     </div>
@@ -87,6 +88,14 @@ export class Card {
         this.fill({ ...article, text: stop.text ?? article.text });
       }
     });
+  }
+
+  answer(question: string, answer: string, reason: string): void {
+    const node = this.find('verdict');
+    const bold = document.createElement('b');
+    bold.textContent = answer;
+    node.hidden = !question;
+    node.replaceChildren(question, ' ', bold, ' ', reason);
   }
 
   end(last: Stop): void {

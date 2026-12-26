@@ -2,11 +2,13 @@ import type { IJupyterGISModel } from '@jupytergis/schema';
 import type { ServerConnection } from '@jupyterlab/services';
 import type { CameraOptions, Map as MapLibre } from 'maplibre-gl';
 
+import { BUILT_RANGE } from './buildings';
 import { Connection } from './connection';
 import { showCredits } from './credits';
 import { edit } from './editor';
 import { Heights } from './heights';
 import { climbFor, highlightsAround, highlightsAt, type Climb, type Highlight, type Stop } from './highlights';
+import { away } from './horizon';
 import type { Footing, LightRequest, LightResult } from './light.worker';
 import { Menus } from './menus';
 import { Message } from './message';
@@ -16,7 +18,7 @@ import { hidePosition } from './privacy';
 import type { FromServer, Person } from './protocol';
 import { Scene } from './scene';
 import { hasImagery, type Imagery } from './scenery';
-import { EYE, MAX_LATITUDE, RANGE, bearing, groundDistance, metresPerPixel, moved, ZOOM, type Place } from './terrain';
+import { EYE, MAX_LATITUDE, RANGE, bearing, groundDistance, keyOf, metresPerPixel, moved, ZOOM, type Place } from './terrain';
 import { stayAboveToasts } from './toasts';
 import { Tour } from './tour';
 import { Tray, type Empty } from './tray';
@@ -34,6 +36,7 @@ const FARTHEST = 200_000;
 const MANY = 40;
 const NEARBY = 3000;
 const BESIDE = 50;
+const CHECKED = 29_000;
 const FACE_FROM = 300;
 const FACE_WITHIN = 12_000;
 const WORLD_ZOOM = 2;
@@ -87,7 +90,9 @@ export class Jupytour {
   private answering: Asked;
   private highlights: Highlight[] = [];
   private empty: Empty = 'loading';
-  private inSight = new Map<string, Spot>();
+  private inSight = new Map<string, Spot | undefined>();
+  private hasBuildings = false;
+  private answered?: Place;
   private area?: { centre: Place; radius: number };
   private arriving = false;
   private lookNext = false;
@@ -198,6 +203,10 @@ export class Jupytour {
       visit: (stop, stops) => {
         this.tray.mark(stop, stops);
         this.scene.visit(stop);
+        this.answer(stop);
+        if (stops.some(other => this.isInRange(other) && !this.inSight.has(keyOf(other)))) {
+          this.relight();
+        }
       },
       look: stop => this.lookFrom(stop),
       goTo: destination => this.goTo(destination),
@@ -417,22 +426,47 @@ export class Jupytour {
     this.highlights = found.slice(0, MANY);
     this.listHighlights();
     this.showPlace();
+    this.relight();
+  }
+
+  private relight(): void {
     if (!this.asked) {
       const climb = this.arriving ? this.answering?.climb : undefined;
       this.light({ place: this.place, name: this.placeName, climb, cell: SHARP });
     }
   }
 
+  private isInRange(stop: Stop): boolean {
+    return groundDistance(this.place, stop) < CHECKED;
+  }
+
+  private answer(stop: Stop): void {
+    const metres = groundDistance(this.place, stop);
+    if (stop.name === this.placeName || metres < BESIDE || !this.isInRange(stop)) {
+      this.tour.answer('');
+      return;
+    }
+    const key = keyOf(stop);
+    const isKnown = this.answered === this.place && this.inSight.has(key);
+    const seen = !!this.inSight.get(key);
+    const answer =
+      !isKnown || (seen && !this.hasBuildings) ? []
+      : seen ? [`Yes, ${away(metres)} away.`, `Trees${metres > BUILT_RANGE ? ' and far buildings' : ''} are not counted.`]
+      : ['No.', 'Land or buildings are in the way.'];
+    const height = this.lift > EYE ? `${this.lift} m above ` : '';
+    this.tour.answer(`Can you see it from ${height}${this.placeName ?? 'where you stand'}?`, ...answer);
+  }
+
   private listHighlights(): void {
     this.scene.showHighlights(this.highlights);
     this.scene.showSeen(
       this.highlights.flatMap(stop => {
-        const spot = this.inSight.get(stop.title);
+        const spot = this.inSight.get(keyOf(stop));
         return spot ? [{ ...stop, ...spot }] : [];
       })
     );
     this.tray.showHighlights(
-      this.highlights.map(stop => ({ ...stop, inSight: this.inSight.has(stop.title) })),
+      this.highlights.map(stop => ({ ...stop, inSight: !!this.inSight.get(keyOf(stop)) })),
       this.empty
     );
     this.showTourButton();
@@ -500,7 +534,7 @@ export class Jupytour {
       this.working = true;
       clearTimeout(this.slow);
       this.slow = window.setTimeout(() => (this.tray.loading = true), SLOW);
-      const targets = this.highlights.map(stop => ({ ...stop, climb: climbFor(stop) }));
+      const targets = [...this.highlights, ...this.tour.stops].map(stop => ({ ...stop, climb: climbFor(stop) }));
       const { name: _, ...asked } = this.asked;
       this.answering = this.asked;
       const id = ++this.posted;
@@ -562,7 +596,12 @@ export class Jupytour {
     this.standOn(result);
     this.scene.light(result);
     this.inSight = result.inSight;
+    this.hasBuildings = result.hasBuildings;
+    this.answered = this.place;
     this.listHighlights();
+    if (this.tour.stop) {
+      this.answer(this.tour.stop);
+    }
   }
 
   private stand(): void {
