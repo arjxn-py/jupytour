@@ -50,6 +50,38 @@ Already have a JupyterGIS map? Open it and press **Jupytour** in its toolbar. Yo
 
 Six tours are ready to open in [`examples`](https://github.com/arjxn-py/jupytour/tree/main/examples): [Agra](https://github.com/arjxn-py/jupytour/blob/main/examples/agra.jGIS), [Everest](https://github.com/arjxn-py/jupytour/blob/main/examples/everest.jGIS), [Jaipur](https://github.com/arjxn-py/jupytour/blob/main/examples/jaipur.jGIS), [Paris](https://github.com/arjxn-py/jupytour/blob/main/examples/paris.jGIS), [Rio de Janeiro](https://github.com/arjxn-py/jupytour/blob/main/examples/rio.jGIS) and [San Francisco](https://github.com/arjxn-py/jupytour/blob/main/examples/san-francisco.jGIS).
 
+## Make a tour with Python
+
+In a notebook:
+
+```python
+from jupytour import Tour
+
+tour = Tour()
+tour.add("Taj Mahal", "Shah Jahan built it for his wife, who died in 1631.", hour=0)
+tour.add("Agra Fort", "He was locked up here by his own son, with the Taj in sight.")
+tour.add("My school", lat=27.1652, lng=78.0421)
+tour
+```
+
+The tour opens below the cell, and the stops you add later appear in it. With `tour.sidecar()` it opens beside the notebook.
+
+Any place with a position in the English Wikipedia only needs the title of its article. Everything else needs `lat` and `lng`, so a table of your own places becomes a tour too:
+
+```python
+for place in table.itertuples():
+    tour.add(place.name, place.story, lat=place.lat, lng=place.lng)
+```
+
+- `hour` is the light: 0 is sunrise, 0.5 is noon and 1 is sunset.
+- `bearing` is where you look: 0 is north, 90 is east.
+- `kind` decides where you stand at your own places. `"Landmark"` puts you in front of the building and `"Peak"` on the top. Without it, you stand on the exact spot. [AGENTS.md](https://github.com/arjxn-py/jupytour/blob/main/AGENTS.md#the-stops) has the other kinds.
+- `tour.stops` has all the stops. Assign a new list to remove or reorder them.
+- `tour.save("agra.jGIS")` writes a map file. Without it, the tour is gone when the kernel stops.
+- `Tour("agra.jGIS")` opens a file and keeps it in sync. Run `await tour.ready()` before you change it.
+
+A `Tour` is also a JupyterGIS [`GISDocument`](https://jupytergis.readthedocs.io/en/latest/user_guide/python_api/index.html), so you can add your own layers to it.
+
 ## Good to know
 
 - Buildings come from OpenStreetMap. Where nobody has mapped them, or their height, they are missing or flat.

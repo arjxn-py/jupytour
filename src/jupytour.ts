@@ -59,6 +59,7 @@ export interface JupytourOptions {
   imagery: Imagery;
   resume: boolean;
   inView: boolean;
+  inNotebook: boolean;
   toggleJupyter?(): void;
   touring(): void;
   stopped(): void;
@@ -75,6 +76,7 @@ export class Jupytour {
   private readonly showPosition: () => void;
   private readonly showPanels: () => void;
   private readonly stopped: () => void;
+  private readonly inNotebook: boolean;
   private readonly storageKey: string;
   readonly menus: Menus;
   private readonly heights: Heights;
@@ -96,6 +98,7 @@ export class Jupytour {
   private empty: Empty = 'loading';
   private inSight = new Map<string, Spot | undefined>();
   private hasBuildings = false;
+  private isEmpty = false;
   private answered?: Place;
   private area?: { centre: Place; radius: number };
   private arriving = false;
@@ -109,7 +112,7 @@ export class Jupytour {
   private turning = 0;
 
   constructor(options: JupytourOptions) {
-    const { map, model, path, serverSettings, imagery, resume, inView, toggleJupyter, touring, stopped } = options;
+    const { map, model, path, serverSettings, imagery, resume, inView, inNotebook, toggleJupyter, touring, stopped } = options;
     this.map = map;
     this.model = model;
     this.camera = {
@@ -131,6 +134,7 @@ export class Jupytour {
     model.setUIState({ leftPanelOpen: false, rightPanelOpen: false });
     this.showPanels = () => model.setUIState({ leftPanelOpen, rightPanelOpen });
     this.stopped = stopped;
+    this.inNotebook = inNotebook;
     this.storageKey = `jupytour:${path}`;
     const isNew = !localStorage.getItem(this.storageKey);
     const start = this.start(resume, inView);
@@ -332,11 +336,11 @@ export class Jupytour {
     this.light({ place, name, climb, cell: SHARP });
   }
 
-  private goTo(destination: Destination): void {
+  private goTo(destination: Destination, climb?: Climb): void {
     this.tour.end();
     void highlightsAt(destination);
     this.scene.travel({ bearing: 0, ...destination }, destination.zoom);
-    void this.standAt(destination, destination.name);
+    void this.standAt(destination, destination.name, climb);
   }
 
   private share(): void {
@@ -501,8 +505,16 @@ export class Jupytour {
   private readonly saved = (): Stop[] => savedPlaces(this.model);
 
   private showSaved(): void {
-    this.tray.showMine(this.saved());
+    const stops = this.saved();
+    this.tray.showMine(stops);
     this.showTourButton();
+    const [first] = stops;
+    // In a notebook, the stops of an open tour can come from the next cell.
+    if (this.inNotebook && this.isEmpty && first && groundDistance(this.place, first) > RANGE) {
+      this.goTo({ ...first, zoom: RESUME_ZOOM }, climbFor(first));
+      this.lookNext = true;
+    }
+    this.isEmpty = !first;
   }
 
   private toggleSaved({ name, kind, title, lng, lat }: Stop): void {

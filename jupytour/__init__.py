@@ -1,3 +1,6 @@
+from .tour import Tour  # noqa: F401
+
+
 def _jupyter_labextension_paths():
     return [{"src": "labextension", "dest": "jupytour"}]
 

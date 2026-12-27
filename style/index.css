@@ -1068,6 +1068,10 @@
   content: ' Offline, reconnecting…';
 }
 
+.jp-Jupytour-looking {
+  container-type: size;
+}
+
 .jp-Jupytour-looking > .maplibregl-canvas-container {
   cursor: grab;
   touch-action: none;
@@ -1379,6 +1383,18 @@
 @media (width < 760px) and (height >= 500px) {
   .jp-Jupytour-inset {
     inset: 74px auto auto 10px;
+  }
+
+  .jp-Jupytour-looking .jp-Jupytour-bar {
+    padding-left: 10px;
+  }
+}
+
+@container (width < 600px) and (height >= 500px) {
+  .jp-Jupytour-inset {
+    inset: 74px auto auto 10px;
+    width: 130px;
+    height: 100px;
   }
 
   .jp-Jupytour-looking .jp-Jupytour-bar {
