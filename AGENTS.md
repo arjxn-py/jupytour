@@ -24,6 +24,7 @@ They are in `metadata.jupytourPlaces`. It is a list written as a JSON **string**
 | `text` | What visitors should know, at most 600 characters. One or two short sentences are best |
 | `title` | Optional. The exact title of the article in the English Wikipedia, for the photo and the link |
 | `bearing` | Optional. Where you look: 0 is north, 90 is east |
+| `hour` | Optional. The time of day: 0 is sunrise, 0.5 is noon, 1 is sunset |
 
 - **Buildings** are `Tower`, `Arch`, `Castle`, `Palace`, `Church`, `Mosque`, `Temple`, `Monastery`, `Place of worship`, `Tomb`, `Lighthouse`, `Museum`, `Theatre`, `Landmark` and `Monument`. Without a `bearing` you stand in front and look at it. When there is no good spot in front, you stand on the roof. With a `bearing` you stand on its roof and look that way.
 - **`Peak` and `Cliff`** put you on the highest point close by.
