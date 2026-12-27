@@ -8,6 +8,7 @@ import {
 import { ILabShell, IRouter, type JupyterFrontEnd, type JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { Dialog, ICommandPalette, Notification, showDialog } from '@jupyterlab/apputils';
 import { ILauncher } from '@jupyterlab/launcher';
+import type { Contents } from '@jupyterlab/services';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { IStateDB } from '@jupyterlab/statedb';
 import { CommandToolbarButton, LabIcon } from '@jupyterlab/ui-components';
@@ -18,11 +19,13 @@ import { icon } from './icon';
 import { Jupyter } from './jupyter';
 import type { Jupytour } from './jupytour';
 import { KEY, PARIS, isTour } from './places';
+import { PLAN, findStops, type Plan } from './planner';
 import type { Imagery } from './scenery';
 
 const PLUGIN = 'jupytour:plugin';
 const TOGGLE = 'jupytour:toggle';
 const CREATE = 'jupytour:create';
+const MAKE = 'jupytour:make-tour';
 const PANELS = 'jupytergis:togglePanel';
 const PATIENCE = 20_000;
 const SMALL_SCREEN = '(width < 760px) or (height < 500px)';
@@ -108,6 +111,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     const { contents } = serviceManager;
     const running = new Map<IJupyterGISModel, Jupytour>();
     const starting = new Set<IJupyterGISModel>();
+    const made = new Set<string>();
     const refresh = () => commands.notifyCommandChanged(TOGGLE);
     const current = () => tracker.currentWidget?.model;
     const isMapLibre = (model: IJupyterGISModel) => model.getOptions().mapAdapter === 'maplibre';
@@ -188,7 +192,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
     const hideJupyter = async (widget: IJupyterGISWidget): Promise<void> => {
       const custom = await loadedSettings;
       await jupyter?.ready;
-      if (custom?.get('hideJupyter').composite && tracker.currentWidget === widget) {
+      const isMade = made.has(contents.localPath(widget.model.filePath));
+      if (custom?.get('hideJupyter').composite && !isMade && tracker.currentWidget === widget) {
         jupyter?.hide(widget);
       }
     };
@@ -237,6 +242,22 @@ const plugin: JupyterFrontEndPlugin<void> = {
       }
     };
 
+    const openNew = async (path: string, map: typeof NEW_MAP): Promise<void> => {
+      await contents.save(path, { type: 'file', format: 'text', content: JSON.stringify(map, null, 2) });
+      await commands.execute('docmanager:open', { path });
+    };
+
+    const freePath = async (name: string): Promise<string> => {
+      const { content } = await contents.get('');
+      const taken = (content as Contents.IModel[]).map(file => file.name.toLowerCase());
+      const base = name.replace(/\s*[/\\:]\s*/g, ' ');
+      let path = `${base}.jGIS`;
+      for (let i = 2; taken.includes(path.toLowerCase()); i++) {
+        path = `${base} ${i}.jGIS`;
+      }
+      return path;
+    };
+
     commands.addCommand(TOGGLE, {
       label: 'Jupytour',
       icon,
@@ -265,12 +286,28 @@ const plugin: JupyterFrontEndPlugin<void> = {
           type: 'file',
           ext: '.jGIS'
         });
-        await contents.save(path, {
-          type: 'file',
-          format: 'text',
-          content: JSON.stringify(NEW_MAP, null, 2)
+        await openNew(path, NEW_MAP);
+      }
+    });
+
+    commands.addCommand(MAKE, {
+      label: 'Make a Tour',
+      caption: 'Make a 3D tour of real places anywhere on Earth, and open it',
+      usage:
+        'Use this when someone asks for a tour, a trip or a story about places, such as the seven wonders of the world. It makes a new map, so nothing that is open changes.',
+      describedBy: { args: PLAN },
+      execute: async args => {
+        const plan = args as unknown as Plan;
+        const stops = await findStops(plan);
+        const [{ lat: latitude, lng: longitude }] = stops;
+        const path = await freePath(plan.name);
+        made.add(path);
+        await openNew(path, {
+          ...NEW_MAP,
+          metadata: { [KEY]: JSON.stringify(stops) },
+          options: { ...NEW_MAP.options, latitude, longitude, bearing: 0 }
         });
-        await commands.execute('docmanager:open', { path });
+        return { path, stops: stops.map(({ name, kind }) => ({ name, kind })) };
       }
     });
 

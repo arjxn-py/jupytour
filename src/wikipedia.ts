@@ -1,3 +1,5 @@
+import type { Place } from './terrain';
+
 export interface Article {
   text: string;
   url: string;
@@ -12,17 +14,39 @@ interface Page {
   pageimage?: string;
 }
 
+interface Renamed {
+  from: string;
+  to: string;
+}
+
+interface Located {
+  normalized?: Renamed[];
+  redirects?: Renamed[];
+  pages: { title: string; coordinates?: { lat: number; lon: number; primary: boolean }[] }[];
+}
+
 const BATCH = 20;
 const PRONUNCIATION = / ?\([^()]*(\([^()]*\)[^()]*)*\)/;
 const API = 'https://en.wikipedia.org/w/api.php?';
 const articles = new Map<string, Promise<Article | undefined>>();
 
+async function query<T>(titles: string[], options: Record<string, string>): Promise<T> {
+  const response = await fetch(
+    API +
+      new URLSearchParams({
+        action: 'query',
+        format: 'json',
+        formatversion: '2',
+        origin: '*',
+        titles: titles.join('|'),
+        ...options
+      })
+  );
+  return (await response.json()).query;
+}
+
 async function fetchArticles(titles: string[]): Promise<Map<string, Article>> {
-  const query = new URLSearchParams({
-    action: 'query',
-    format: 'json',
-    formatversion: '2',
-    origin: '*',
+  const { pages } = await query<{ pages: Page[] }>(titles, {
     prop: 'extracts|pageimages|info',
     inprop: 'url',
     exintro: '1',
@@ -31,13 +55,10 @@ async function fetchArticles(titles: string[]): Promise<Map<string, Article>> {
     exlimit: `${BATCH}`,
     pilimit: `${BATCH}`,
     pithumbsize: '330',
-    piprop: 'thumbnail|name',
-    titles: titles.join('|')
+    piprop: 'thumbnail|name'
   });
-  const response = await fetch(API + query);
-  const { query: found }: { query: { pages: Page[] } } = await response.json();
   return new Map(
-    found.pages.map(({ title, extract, fullurl, thumbnail, pageimage }) => [
+    pages.map(({ title, extract, fullurl, thumbnail, pageimage }) => [
       title,
       {
         text: (extract ?? '').replace(PRONUNCIATION, ''),
@@ -69,5 +90,21 @@ export function read(titles: (string | undefined)[]): Promise<Article | undefine
     } catch {
       return undefined;
     }
+  });
+}
+
+export async function locate(titles: string[]): Promise<((Place & { title: string }) | undefined)[]> {
+  const { normalized = [], redirects = [], pages } = await query<Located>(titles, {
+    prop: 'coordinates',
+    coprimary: 'all',
+    colimit: 'max',
+    redirects: '1'
+  });
+  const follow = (title: string, renamed: Renamed[]) => renamed.find(({ from }) => from === title)?.to ?? title;
+  return titles.map(asked => {
+    const title = follow(follow(asked, normalized), redirects);
+    const spots = pages.find(page => page.title === title)?.coordinates ?? [];
+    const spot = spots.find(({ primary }) => primary) ?? (spots.length === 1 ? spots[0] : undefined);
+    return spot && { title, lng: spot.lon, lat: spot.lat };
   });
 }
