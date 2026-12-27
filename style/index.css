@@ -942,6 +942,10 @@
   touch-action: none;
 }
 
+.jp-Jupytour-looking .maplibregl-ctrl-scale {
+  display: none;
+}
+
 .jp-Jupytour-pin {
   position: absolute;
   top: 0;

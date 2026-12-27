@@ -28,8 +28,8 @@ import {
   addScenery,
   shine,
   showHighlights,
-  showLandmarks,
   showLight,
+  showNames,
   showSatellite,
   type Imagery,
   type Lights
@@ -459,7 +459,7 @@ export class Scene {
       this.horizon?.dispose();
       this.horizon = this.inset && new Horizon(this.view, this.inset.node, this.people, place => this.look(place));
       this.horizon?.show(this.place, this.seen);
-      showLandmarks(this.map, !looking);
+      showNames(this.map, !looking);
     }
     this.looking = looking;
     this.shade();

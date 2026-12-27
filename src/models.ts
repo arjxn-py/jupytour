@@ -47,12 +47,12 @@ async function load(url: string): Promise<Model> {
       materials.push(material);
     }
   });
-  const sun = new DirectionalLight('#ffffff', 2);
+  const sun = new DirectionalLight('#fff4e2', 1.7);
   sun.position.set(-1, 1.6, 1.2);
   const sky = new DirectionalLight('#cfe0ff', 1.6);
   sky.position.set(1, 0.6, -0.5);
   const scene = new Scene();
-  scene.add(group, sun, sky, new AmbientLight('#ffffff', 1.1));
+  scene.add(group, sun, sky, new AmbientLight('#ffffff', 1.7));
   return { scene, materials, onScreen: new Matrix4() };
 }
 

@@ -5,13 +5,15 @@ import type { Map as MapLibre, RequestTransformFunction } from 'maplibre-gl';
 
 import { covers, type Ring } from './buildings';
 import { MONUMENTS, monumentsLoaded, type Monument } from './monuments';
-import { metresPerPixel, project, TILE_TIMEOUT, WORLD } from './terrain';
+import { metresPerPixel, project, TILE_TIMEOUT, unproject, WORLD, type Point } from './terrain';
 
 const TILE_PATH = /\/planet\/latest\/(\d+)\/(\d+)\/(\d+)\.pbf$/;
 const BUILDINGS_FROM = 13;
 const LAYERS = 3;
 const TRIES = 5;
 const PAUSE = 2000;
+const WIDEST = 99;
+const EDGE_WIDTH = 15;
 
 async function download(url: string): Promise<ArrayBuffer> {
   for (let attempt = 1; ; attempt++) {
@@ -42,7 +44,68 @@ function mostlyInside(polygon: Ring, footprints: Ring[]): boolean {
   return inside.length * 2 > polygon.length;
 }
 
-function withoutMonuments(data: ArrayBuffer, z: number, x: number, y: number): BlobPart[] {
+function middle(ring: Ring): Point {
+  const sum = ring.reduce((sum, { x, y }) => ({ x: sum.x + x, y: sum.y + y }), { x: 0, y: 0 });
+  return { x: sum.x / ring.length, y: sum.y / ring.length };
+}
+
+function area(ring: Ring): number {
+  return Math.abs(ring.reduce((sum, { x, y }, i) => sum + ring.at(i - 1)!.x * y - x * ring.at(i - 1)!.y, 0)) / 2;
+}
+
+interface Style {
+  width: number;
+  seed: number;
+}
+
+interface Block {
+  outline: Ring;
+  box: { left: number; right: number; top: number; bottom: number };
+  style: Style;
+  isWhole: boolean;
+  isRaised: boolean;
+}
+
+function boxOf(ring: Ring): Block['box'] {
+  const xs = ring.map(({ x }) => x);
+  const ys = ring.map(({ y }) => y);
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+function isInTile({ left, right, top, bottom }: Block['box'], extent: number): boolean {
+  return right >= 0 && left <= extent && bottom >= 0 && top <= extent;
+}
+
+// A building on the edge is in two tiles, cut in different places, so there it may only depend on the height.
+function styleOf(outline: Ring, height: number, extent: number, metres: number): Style {
+  const { left, right, top, bottom } = boxOf(outline);
+  const isCut = left < 0 || top < 0 || right > extent || bottom > extent;
+  const { x, y } = middle(outline);
+  return {
+    width: isCut ? EDGE_WIDTH : Math.min(WIDEST, Math.round(Math.sqrt(area(outline)) * metres)),
+    seed: isCut ? height : Math.round(x * 7 + y * 13)
+  };
+}
+
+function around({ outline }: Block, blocks: Block[]): Block | undefined {
+  const { x, y } = middle(outline);
+  return blocks.find(
+    ({ outline, box: { left, right, top, bottom } }) =>
+      x > left && x < right && y > top && y < bottom && covers([outline], x, y)
+  );
+}
+
+// All parts of a building look like the whole, or like the part they stand on.
+function matchParts(blocks: Block[]): void {
+  const whole = blocks.filter(({ isWhole }) => isWhole);
+  const standing = blocks.filter(({ isWhole, isRaised }) => !isWhole && !isRaised);
+  const raised = blocks.filter(({ isWhole, isRaised }) => !isWhole && isRaised);
+  standing.forEach(block => (block.style = (around(block, whole) ?? block).style));
+  raised.forEach(block => (block.style = (around(block, whole) ?? around(block, standing) ?? block).style));
+}
+
+// The tiles join all buildings of the same height into one, so they are taken apart to give each its own look.
+function restyle(data: ArrayBuffer, z: number, x: number, y: number): BlobPart[] {
   const { building } = new VectorTile(new PbfReader(data)).layers;
   if (!building) {
     return [data];
@@ -51,13 +114,28 @@ function withoutMonuments(data: ArrayBuffer, z: number, x: number, y: number): B
   const footprints = MONUMENTS.map(monument => footprint(monument, z, x, y, extent)).filter(
     ring => ring.some(point => Math.max(Math.abs(point.x), Math.abs(point.y)) < extent * 2)
   );
-  const features = Array.from({ length }, (_, i) => {
-    const { type, properties, id } = building.feature(i);
-    const rings = classifyRings(building.feature(i).loadGeometry())
-      .filter(([outline]) => !mostlyInside(outline, footprints))
-      .flat();
-    return { type, properties, id, extent, loadGeometry: () => rings };
-  }).filter(feature => feature.loadGeometry().length);
+  const size = WORLD / 2 ** z / extent;
+  const metres = size * metresPerPixel(unproject({ x: 0, y: (y + 0.5) * extent * size }).lat);
+  const blocks = Array.from({ length }, (_, i) => building.feature(i)).flatMap(feature => {
+    const { type, id, properties } = feature;
+    return classifyRings(feature.loadGeometry())
+      .filter(([outline]) => isInTile(boxOf(outline), extent) && !mostlyInside(outline, footprints))
+      .map(rings => ({
+        type,
+        id,
+        properties,
+        rings,
+        outline: rings[0],
+        box: boxOf(rings[0]),
+        isWhole: !!properties.hide_3d,
+        isRaised: Number(properties.render_min_height ?? 0) > 0,
+        style: styleOf(rings[0], Number(properties.render_height), extent, metres)
+      }));
+  });
+  matchParts(blocks);
+  const features = blocks.map(({ type, id, properties, rings, style }) => ({
+    type, id, extent, properties: { ...properties, ...style }, loadGeometry: () => rings
+  }));
   const kept = { version, name, extent, length: features.length, feature: (i: number) => features[i] };
   const layers: BlobPart[] = [];
   const reader = new PbfReader(data);
@@ -75,20 +153,12 @@ function withoutMonuments(data: ArrayBuffer, z: number, x: number, y: number): B
   return layers;
 }
 
-export function replaceMonuments(map: MapLibre): () => void {
+export function restyleBuildings(map: MapLibre): () => void {
   const before = map.getTransformRequest();
   const urls = new Map<string, Promise<string>>();
-  const hasMonument = (z: number, x: number, y: number) =>
-    MONUMENTS.some(monument => {
-      const ring = footprint(monument, z, x, y, 1);
-      const xs = ring.map(point => point.x);
-      const ys = ring.map(point => point.y);
-      return Math.min(...xs) < 1 && Math.max(...xs) > 0 && Math.min(...ys) < 1 && Math.max(...ys) > 0;
-    });
   const edit = async (url: string, z: number, x: number, y: number) => {
     const [data] = await Promise.all([download(url), monumentsLoaded]);
-    const parts = hasMonument(z, x, y) ? withoutMonuments(data, z, x, y) : [data];
-    return URL.createObjectURL(new Blob(parts));
+    return URL.createObjectURL(new Blob(restyle(data, z, x, y)));
   };
   const transform: RequestTransformFunction = (url, type) => {
     const [z, x, y] = TILE_PATH.exec(url)?.slice(1).map(Number) ?? [];
