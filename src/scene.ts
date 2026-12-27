@@ -50,8 +50,12 @@ const LEVEL = 88;
 const TILT = 8;
 const WIDEST = 60;
 const NARROWEST = 8;
-const LOOK_ZOOM = 15;
+const LOOK_ZOOM = 17;
 const OVERVIEW = { zoom: 11.3, pitch: 58 };
+
+// MapLibre looks for tiles forever, until the tab crashes, when the camera points exactly at the horizon.
+const HORIZON = 90;
+const BESIDE_HORIZON = 90.01;
 
 function isStill(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -568,8 +572,9 @@ export class Scene {
     return pixels * metresPerPixelAt(lat, zoom);
   }
 
-  private put({ place, altitude, bearing, pitch, zoom }: Camera): void {
+  private put({ place, altitude, bearing, zoom, ...camera }: Camera): void {
     const metres = this.distance(place, zoom);
+    const pitch = Math.abs(camera.pitch - HORIZON) < 0.01 ? BESIDE_HORIZON : camera.pitch;
     const tilt = (pitch * Math.PI) / 180;
     this.map.jumpTo({
       center: moved(place, bearing, metres * Math.sin(tilt)),

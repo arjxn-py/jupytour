@@ -96,6 +96,8 @@ const FRONT = { closest: 60, farthest: 1500, widest: 150, shown: 0.4 };
 const DISTANCES = [4, 3, 5, 2.2];
 const ROOF_PATIENCE = { climbing: 6000, standing: 600 };
 const TOP_REACH = 25;
+// Some places share a name, such as Jantar Mantar in Delhi and in Jaipur.
+const SAME_NAME = 2000;
 const AROUND: [number, number][] = [[TOP_REACH, 0], [-TOP_REACH, 0], [0, TOP_REACH], [0, -TOP_REACH]];
 
 function shade(distance: number): number {
@@ -301,11 +303,11 @@ function lookUp(place: Place, roofs?: TileWindow): void {
   above = { roof: roofAt(place, roofs), hasRoof: isFront || roofAt(top, roofs) > 0 };
 }
 
-async function land(standpoint: Standpoint): Promise<Footing> {
+async function land(standpoint: Standpoint, lift: number): Promise<Footing> {
   const { place } = standpoint;
   const [height, roofs] = await Promise.all([
     terrain.height(place),
-    roofsAround(place, ROOF_REACH, ROOF_PATIENCE.standing)
+    roofsAround(place, ROOF_REACH, lift > EYE ? ROOF_PATIENCE.climbing : ROOF_PATIENCE.standing)
   ]);
   lookUp(place, roofs);
   return { ...standpoint, height, ...above };
@@ -333,7 +335,9 @@ async function show(
       continue;
     }
     const { name, climb } = target;
-    const monument = MONUMENTS.find(monument => monument.name === name);
+    const monument = MONUMENTS.find(
+      monument => monument.name === name && groundDistance(monument, target) < SAME_NAME
+    );
     const summit = climb === 'peak' ? highest(target, REACH.peak, 1, ground) : target;
     const { lng, lat } = monument ?? summit;
     const spot = { lng, lat };
@@ -365,7 +369,7 @@ self.onmessage = async ({ data }: MessageEvent<LightRequest>) => {
     const spot = await stand(data);
     place = spot.place;
     if (cell === 1) {
-      self.postMessage({ id, ...(await land(spot)) } satisfies LightResult);
+      self.postMessage({ id, ...(await land(spot, data.lift)) } satisfies LightResult);
     }
     [ground] = await Promise.all([terrain.around(place, RANGE), monumentsLoaded]);
   } catch (error) {
@@ -387,7 +391,7 @@ self.onmessage = async ({ data }: MessageEvent<LightRequest>) => {
       const late = await loading;
       const spot = await stand(data);
       if (id === latest && groundDistance(place, spot.place) > 1) {
-        self.postMessage({ id, ...(await land(spot)) } satisfies LightResult);
+        self.postMessage({ id, ...(await land(spot, data.lift)) } satisfies LightResult);
         ground = await terrain.around(spot.place, RANGE);
       }
       if (id === latest) {

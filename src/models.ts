@@ -122,6 +122,17 @@ export class Models {
       : MONUMENTS.filter(monument => groundDistance(centre, monument) < RANGE);
   }
 
+  // The height map often includes the building itself, so its middle can be higher than the ground around it.
+  private groundUnder(monument: Monument): number {
+    const heightAt = (place: Place) => this.map.queryTerrainElevation(place) ?? 0;
+    const every = Math.ceil(monument.footprint.length / 8);
+    const edges = monument.footprint
+      .filter((_, i) => i % every === 0)
+      .map(([east, north]) => heightAt(moved(moved(monument, 90, east), 0, north)))
+      .sort((a, b) => a - b);
+    return Math.min(heightAt(monument), edges[edges.length >> 1]);
+  }
+
   private render(flat: ArrayLike<number>): void {
     const { lat } = this.map.getCenter();
     for (const monument of this.near()) {
@@ -133,7 +144,7 @@ export class Models {
       const { x, y } = project(monument);
       const across = 1 / (2 * Math.PI * EARTH_RADIUS * Math.cos((monument.lat * Math.PI) / 180));
       const up = 1 / (2 * Math.PI * EARTH_RADIUS * Math.cos((lat * Math.PI) / 180));
-      const ground = this.map.queryTerrainElevation(monument) ?? 0;
+      const ground = this.groundUnder(monument);
       model.onScreen.set(
         across, 0, 0, x / WORLD,
         0, 0, across, y / WORLD,
