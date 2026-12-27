@@ -4,7 +4,7 @@
 <p align="center">A free, open source extension for <a href="https://jupyter.org">JupyterLab</a> and <a href="https://github.com/geojupyter/jupytergis">JupyterGIS</a>.</p>
 <p align="center"><b><a href="https://arjxn-py.github.io/jupytour/lab/index.html?path=agra.jGIS">Try it in your browser</a></b>, nothing to install.</p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/arjxn-py/jupytour/main/docs/hero.webp" width="860" alt="A click on Stand here at Agra Fort opens the view from there, and it zooms in on the Taj Mahal, two kilometres away"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/arjxn-py/jupytour/main/docs/hero.webp" width="860" alt="A click on Stand here at Agra Fort opens the view from there. It zooms in on the Taj Mahal, two kilometres away, and the sun is dragged down to sunset"></p>
 
 In 1658 the emperor who built the Taj Mahal was locked up in Agra Fort. What could he see from there? Pick the fort, press **Stand here**, and look: the Taj, 2 km away, across a bend in the river.
 
@@ -14,11 +14,15 @@ Jupytour turns a map into places you can stand in. It knows about 109,000 famous
 
 - **Take a tour.** Go anywhere on the map and the famous places around you are listed, with photos and a short text. Press **Take the tour**.
 - **See the real view.** Stand on a peak, a roof or a street. Drag to look around, scroll to zoom in, walk with W A S D or the arrow keys, and hold Shift to run. The famous places in sight have a name and a distance.
+- **Change the light.** Drag the sun from sunrise to sunset. The times are today’s real ones for that place.
 - **Make your own tour.** Star places or add any spot, write what visitors should know, and put the stops in order. The tour is saved inside the map file, so you can share it like any other file.
+- **Share what you see.** Press the share button to copy a link. It opens your exact view in the online demo, with the same light.
 - **Ask for a tour.** Tell the AI in the Jupyter chat what you want to see, and it [makes the tour for you](#ask-for-a-tour).
 - **Go together.** People on the same map see each other only when they really could, and can talk or leave notes.
 
-<p align="center"><img src="https://raw.githubusercontent.com/arjxn-py/jupytour/main/docs/tour.webp" width="860" alt="The tour of Agra, with a card about the Taj Mahal and photos of the three stops"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/arjxn-py/jupytour/main/docs/tour.webp" width="860" alt="The view from a tower of the Great Wall of China, which runs along the mountains. It is the first of seven stops"></p>
+
+<p align="center"><img src="https://raw.githubusercontent.com/arjxn-py/jupytour/main/docs/sun.webp" width="860" alt="The sun is dragged from dawn to dusk, and the Taj Mahal turns from violet to pink to white and back"></p>
 
 <p align="center"><img src="https://raw.githubusercontent.com/arjxn-py/jupytour/main/docs/together.webp" width="860" alt="From the Arc de Triomphe, User 3 sees User 2 standing on top of the Eiffel Tower and saying hello"></p>
 
@@ -66,7 +70,9 @@ pip install "jupytour[chat]"
    - "Show me the places in Harry Potter that are real."
    - "My grandfather was born in Lahore and had a shop near Jama Masjid in Delhi. Make a tour of his life."
 
-The AI looks the places up in Wikipedia, writes a short text for each stop and opens the tour. It can make mistakes, so read the texts before you share them.
+<p align="center"><img src="https://raw.githubusercontent.com/arjxn-py/jupytour/main/docs/ask.webp" width="860" alt="Someone writes one sentence in the chat. The AI makes the tour, and it opens at the Great Wall and goes on to the Taj Mahal"></p>
+
+The film skips the wait, which is up to a minute. The AI looks the places up in Wikipedia, writes a short text for each stop and opens the tour. It can make mistakes, so read the texts before you share them.
 
 The [online demo](https://arjxn-py.github.io/jupytour/lab/index.html?path=agra.jGIS) has the chat too: press **Show Jupyter** first.
 
@@ -123,7 +129,7 @@ A `Tour` is also a JupyterGIS [`GISDocument`](https://jupytergis.readthedocs.io/
 | Satellite photos | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9), under [Esri’s terms](https://www.esri.com/en-us/legal/terms/full-master-agreement) |
 | Landmark models | [Jupytour models](https://github.com/arjxn-py/jupytour-models), most of them from the [3D Model Repository](https://3dmr.eu) |
 
-Photos of places in the pictures on this page: [Taj Mahal](https://commons.wikimedia.org/wiki/File:Taj_Mahal_%28Edited%29.jpeg) by Yann, edited by Jim Carter (CC BY-SA 4.0); [Agra Fort](https://commons.wikimedia.org/wiki/File:Agra_Fort_2.jpg) by Argha1812 (CC BY-SA 3.0); [Mehtab Bagh](https://commons.wikimedia.org/wiki/File:Mehtab_Bagh_facing_Taj_Mahal.JPG) by g.kaustav (CC BY-SA 3.0).
+Photos of places in the pictures on this page: [Taj Mahal](https://commons.wikimedia.org/wiki/File:Taj_Mahal_%28Edited%29.jpeg) by Yann, edited by Jim Carter (CC BY-SA 4.0); [Agra Fort](https://commons.wikimedia.org/wiki/File:Agra_Fort_2.jpg) by Argha1812 (CC BY-SA 3.0); [Tomb of Akbar](https://commons.wikimedia.org/wiki/File:Akbar%27s_Tomb_in_Sikandra_15.jpg) by Darshanavenugopal (CC BY-SA 4.0); [Itmad Ud Daulah](https://commons.wikimedia.org/wiki/File:I%27tim%C4%81d-ud-Daulah,_Agra.jpg) by Muhammad Mahdi Karim (GFDL 1.2); [Moti Masjid](https://commons.wikimedia.org/wiki/File:Moti_Masjid,Agra.jpg) by Darshanadakane (CC BY-SA 3.0); [Tomb of Mariam-uz-Zamani](https://commons.wikimedia.org/wiki/File:Mariam%27s_Tomb,_Sikandra,_Agra.JPG) by Sauravmitra (CC BY-SA 3.0); [Great Wall](https://commons.wikimedia.org/wiki/File:The_Great_Wall_of_China_at_Jinshanling-edit.jpg) by Severin.stalder (CC BY-SA 3.0); [Al-Khazneh](https://commons.wikimedia.org/wiki/File:Al_khazneh.jpg) by Susanahajer (CC BY-SA 3.0); [Colosseum](https://commons.wikimedia.org/wiki/File:Colosseo_2020.jpg) by FeaturedPics (CC BY-SA 4.0).
 
 Your browser asks these services for the parts of the map you look at. To use another source of satellite photos, open **Settings → Jupytour**.
 
