@@ -32,7 +32,7 @@ const TEMPLATE = `
 `;
 
 export class Heights {
-  private readonly node = element('heights');
+  readonly node = element('heights');
   private readonly slider: HTMLInputElement;
 
   constructor(container: HTMLElement, events: HeightEvents) {

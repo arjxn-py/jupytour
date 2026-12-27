@@ -123,7 +123,7 @@
   flex: none;
   flex-direction: column;
   gap: 6px;
-  width: 190px;
+  width: 212px;
   margin: 0 auto;
   padding: 6px;
 }
@@ -139,6 +139,120 @@
 
 .jp-Jupytour-heights svg {
   width: 18px;
+}
+
+.jp-Jupytour-daylight {
+  display: grid;
+  gap: 6px;
+}
+
+.jp-Jupytour-path {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.jp-Jupytour-path svg {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke-linecap: round;
+}
+
+.jp-Jupytour-passed {
+  stroke: #fff;
+  stroke-width: 2.2;
+}
+
+.jp-Jupytour-ahead {
+  stroke: #fff;
+  stroke-width: 1.8;
+  stroke-dasharray: 0.1 4.4;
+}
+
+.jp-Jupytour-sun circle {
+  fill: #ffd35c;
+  filter: drop-shadow(0 0 2px #fff3cf) drop-shadow(0 0 7px #ffb11f);
+}
+
+.jp-Jupytour-moon path {
+  fill: #f7efd3;
+  transform: translateY(-15px);
+}
+
+.jp-Jupytour-path :is(circle, .jp-Jupytour-moon path) {
+  transition: transform 0.9s ease-in-out, opacity 0.9s ease-in-out;
+}
+
+.jp-mod-set .jp-Jupytour-sun circle,
+.jp-Jupytour-path:not(.jp-mod-set) .jp-Jupytour-moon path {
+  transform: translateY(18px);
+  opacity: 0;
+}
+
+.jp-Jupytour-path:has(:focus-visible) {
+  outline: 2px solid var(--jp-brand-color1);
+  outline-offset: 1px;
+}
+
+.jp-Jupytour-path output {
+  position: absolute;
+  top: 5px;
+  left: 9px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgb(15 26 51 / 0.6);
+}
+
+.jp-Jupytour-path input {
+  position: absolute;
+  top: 0;
+  left: calc(8.2% - 8px);
+  width: calc(83.6% + 16px);
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+}
+
+.jp-Jupytour-path input:active {
+  cursor: grabbing;
+}
+
+.jp-Jupytour-daylight .jp-Jupytour-polar {
+  margin: 0;
+  text-align: center;
+  color: var(--jp-ui-font-color2);
+}
+
+.jp-Jupytour-ends {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.jp-Jupytour-ends button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 8px;
+  text-align: left;
+  line-height: 1.2;
+  background: var(--jp-layout-color2);
+  cursor: pointer;
+}
+
+.jp-Jupytour-ends svg {
+  flex: none;
+  color: var(--jp-warn-color1);
+}
+
+.jp-Jupytour-ends b {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .jp-Jupytour-raise {
@@ -715,8 +829,25 @@
 }
 
 @container (width < 600px) or (height < 420px) {
-  .jp-Jupytour-heights svg {
+  .jp-Jupytour-heights :is(button svg, .jp-Jupytour-ends) {
     display: none;
+  }
+
+  .jp-Jupytour-heights {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    width: min(330px, 100cqw - 20px);
+  }
+
+  .jp-Jupytour-path output {
+    top: 2px;
+    left: 6px;
+    font-size: 13px;
+  }
+
+  .jp-Jupytour-daylight {
+    grid-row: 1 / 3;
   }
 }
 

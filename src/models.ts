@@ -3,6 +3,7 @@ import {
   AmbientLight,
   Camera,
   DirectionalLight,
+  type Light,
   Matrix4,
   Mesh,
   MeshLambertMaterial,
@@ -16,6 +17,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import { MONUMENTS, monumentsLoaded, type Monument } from './monuments';
+import { towards, type Air, type Sun } from './sun';
 import { EARTH_RADIUS, groundDistance, moved, project, TILE_TIMEOUT, WORLD, type Place } from './terrain';
 
 const RANGE = 15_000;
@@ -23,9 +25,12 @@ const MIN_ZOOM = 12;
 const HIDDEN = 0.35;
 const CUTOUT = 0.3;
 const RETRY = 10_000;
+const LOWEST_SUN = 0.1;
 
 interface Model {
   scene: Scene;
+  sun: DirectionalLight;
+  shade: Light[];
   materials: MeshLambertMaterial[];
   onScreen: Matrix4;
 }
@@ -47,13 +52,13 @@ async function load(url: string): Promise<Model> {
       materials.push(material);
     }
   });
-  const sun = new DirectionalLight('#fff4e2', 1.7);
-  sun.position.set(-1, 1.6, 1.2);
-  const sky = new DirectionalLight('#cfe0ff', 1.6);
+  const sun = new DirectionalLight('#ffffff', 1.7);
+  const sky = new DirectionalLight('#ffffff', 1.4);
   sky.position.set(1, 0.6, -0.5);
   const scene = new Scene();
-  scene.add(group, sun, sky, new AmbientLight('#ffffff', 1.7));
-  return { scene, materials, onScreen: new Matrix4() };
+  const ambient = new AmbientLight('#ffffff', 1.7);
+  scene.add(group, sun, sky, ambient);
+  return { scene, sun, shade: [sky, ambient], materials, onScreen: new Matrix4() };
 }
 
 export class Models {
@@ -78,6 +83,8 @@ export class Models {
   private readonly asked = new Set<Monument>();
   private renderer: WebGLRenderer;
   private hidden = new Set<string>();
+  private sun: Sun;
+  private air: Air;
 
   constructor(map: MapLibre) {
     this.map = map;
@@ -88,6 +95,18 @@ export class Models {
     this.models.forEach(({ materials }, { name }) => {
       const light = this.hidden.has(name) ? HIDDEN : 1;
       materials.forEach(({ color, userData }) => color.copy(userData.color).multiplyScalar(light));
+    });
+    this.map.triggerRepaint();
+  }
+
+  light(sun: Sun, air: Air): void {
+    this.sun = sun;
+    this.air = air;
+    const { x: east, y: north, z: up } = towards(sun);
+    this.models.forEach(({ sun, shade }) => {
+      sun.position.set(east, Math.max(LOWEST_SUN, up), -north);
+      sun.color.copy(air.sun).convertSRGBToLinear();
+      shade.forEach(({ color }) => color.copy(air.ground).convertSRGBToLinear());
     });
     this.map.triggerRepaint();
   }
@@ -171,5 +190,6 @@ export class Models {
       return;
     }
     this.shade([...this.hidden]);
+    this.light(this.sun, this.air);
   }
 }

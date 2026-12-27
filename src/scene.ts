@@ -31,9 +31,12 @@ import {
   showLight,
   showNames,
   showSatellite,
+  showSun,
   type Imagery,
   type Lights
 } from './scenery';
+import { Sky } from './sky';
+import { airAt, type Sun } from './sun';
 import { View, type Spot } from './view';
 
 const WALKING_SPEED = 25;
@@ -57,7 +60,7 @@ const OVERVIEW = { zoom: 11.3, pitch: 58 };
 const HORIZON = 90;
 const BESIDE_HORIZON = 90.01;
 
-function isStill(): boolean {
+export function isStill(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
@@ -100,6 +103,7 @@ export class Scene {
   private readonly map: MapLibre;
   private readonly view: View;
   private readonly models: Models;
+  private readonly sky = new Sky();
   private readonly people: People;
   private readonly notes = new Map<string, Pin>();
   private readonly events: SceneEvents;
@@ -138,7 +142,7 @@ export class Scene {
     this.heading = { bearing: map.getBearing(), pitch: LEVEL };
     this.view = new View(map);
     this.models = new Models(map);
-    this.removeScenery = addScenery(this.view, this.models, {
+    this.removeScenery = addScenery(this.view, this.models, this.sky, {
       imagery,
       canRaise: events.canStand,
       isGlobe: events.isGlobe
@@ -266,6 +270,13 @@ export class Scene {
         this.aim();
       }
     }
+  }
+
+  set sun(sun: Sun) {
+    const air = airAt(sun);
+    this.sky.show(sun, air);
+    this.models.light(sun, air);
+    showSun(this.map, sun, air);
   }
 
   showPeople(people: Person[]): void {
