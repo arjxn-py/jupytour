@@ -48,7 +48,7 @@ const SHARP = 1;
 const MOVING = 3;
 
 type Standing = Place & { name: string | null; bearing?: number };
-type Start = Standing & { zoom: number; climb?: Climb; lift?: number; pitch?: number };
+type Start = Standing & { zoom: number; climb?: Climb; lift?: number; pitch?: number; hour?: number };
 type Asked = Omit<LightRequest, 'id' | 'lift' | 'bearing' | 'targets'> & { name: string | null };
 
 export interface JupytourOptions {
@@ -203,7 +203,7 @@ export class Jupytour {
         }
       }
     });
-    this.daylight = new Daylight(this.heights.node, sun => (this.scene.sun = sun));
+    this.daylight = new Daylight(this.heights.node, sun => (this.scene.sun = sun), start.hour);
     this.daylight.moveTo(start);
     this.tour = new Tour(bar, {
       opened: touring,
@@ -211,6 +211,7 @@ export class Jupytour {
         this.tray.mark(stop, stops);
         this.scene.visit(stop);
         this.answer(stop);
+        this.daylight.follow(stop.hour);
         if (stops.some(other => this.isInRange(other) && !this.inSight.has(keyOf(other)))) {
           this.relight();
         }
@@ -218,6 +219,7 @@ export class Jupytour {
       look: stop => this.lookFrom(stop),
       goTo: destination => this.goTo(destination),
       closed: () => {
+        this.daylight.follow();
         this.tray.mark();
         this.showTourButton();
         void this.findHighlights();
@@ -333,7 +335,7 @@ export class Jupytour {
 
   private share(): void {
     const { bearing, pitch } = this.scene;
-    Clipboard.copyToSystem(linkTo({ ...this.place, lift: this.lift, bearing, pitch }));
+    Clipboard.copyToSystem(linkTo({ ...this.place, lift: this.lift, bearing, pitch, hour: this.daylight.hour }));
     this.message.show('Link copied. It opens this view in the online demo.');
   }
 
@@ -513,7 +515,8 @@ export class Jupytour {
   private async editPlace(stop?: Stop): Promise<void> {
     const { lng, lat } = this.place;
     const bearing = this.scene.isLooking ? Math.round(this.scene.bearing) : undefined;
-    const spot = stop ?? { name: this.placeName ?? '', kind: 'My place', lng, lat, bearing };
+    const { hour } = this.daylight;
+    const spot = stop ?? { name: this.placeName ?? '', kind: 'My place', lng, lat, bearing, hour };
     const before = savedPlaces(this.model);
     const edited = await edit(
       stop ? 'Edit this stop' : 'Add this spot to your tour',
