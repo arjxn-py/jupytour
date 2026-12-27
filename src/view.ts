@@ -5,7 +5,7 @@ import { EARTH_RADIUS, type Place } from './terrain';
 const GLOBE_RADIUS = 6_371_008.8;
 const STEP = 1e-4;
 
-export type Spot = Place & { lift?: number; roof?: number };
+export type Spot = Place & { ground?: number; lift?: number; roof?: number };
 
 export interface OnScreen {
   x: number;

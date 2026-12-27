@@ -97,9 +97,10 @@ const STEP = 5;
 const SIDES = [0, 30, -30, 60, -60, 90, -90];
 const TURNS = [0, 15, -15, 30, -30, 45, -45, 60, -60];
 const FRONT = { closest: 60, farthest: 1500, widest: 150, shown: 0.4 };
+const UNKNOWN = { height: 30, width: 50 };
 const DISTANCES = [4, 3, 5, 2.2];
 const SOON_REACH = 600;
-const ROOF_PATIENCE = { front: 12_000, climbing: 6000, standing: 600 };
+const ROOF_PATIENCE = { front: 8000, climbing: 6000, standing: 600 };
 const TOP_REACH = 25;
 // Some places share a name, such as Jantar Mantar in Delhi and in Jaipur.
 const SAME_NAME = 2000;
@@ -169,22 +170,23 @@ function roofsAround(place: Place, reach: number, patience: number) {
 }
 
 async function stand({ place, bearing, climb }: LightRequest): Promise<Standpoint> {
+  const last = guess;
+  guess = undefined;
   if (!climb) {
-    return { place };
+    const isGuess = last && keyOf(last.from) === keyOf(place);
+    return (isGuess && (await frontOf(last.of, ROOF_PATIENCE.standing))) || { place };
   }
   if (climb === 'peak' || climb === 'rim') {
     return { place: await terrain.summitNear(place, REACH[climb]) };
   }
-  let patience = ROOF_PATIENCE.climbing;
   if (climb === 'front') {
-    const front = await inTime(frontOf(place), ROOF_PATIENCE.front);
+    const front = await frontOf(place, ROOF_PATIENCE.front);
     if (front) {
       return front;
     }
-    patience = ROOF_PATIENCE.standing;
   }
   const reach = climb === 'street' ? STREET.reach + STREET.view + STEP : ROOF_REACH;
-  const roofs = await roofsAround(place, reach, patience);
+  const roofs = await roofsAround(place, reach, ROOF_PATIENCE.climbing);
   if (!roofs) {
     return { place };
   }
@@ -193,7 +195,7 @@ async function stand({ place, bearing, climb }: LightRequest): Promise<Standpoin
     : { place: highest(place, reach, FINE, roofs) };
 }
 
-function isFree(spot: Place, roofs: TileWindow): boolean {
+function isFree(spot: Place, roofs?: TileWindow): boolean {
   return !roofAt(spot, roofs) && [0, 90, 180, 270].every(side => !roofAt(moved(spot, side, STEP), roofs));
 }
 
@@ -208,29 +210,31 @@ function widthOf(centre: Place, roofs: TileWindow): number {
 }
 
 let front: Place | undefined;
+let guess: { from: Place; of: Place } | undefined;
 
-async function frontOf(place: Place): Promise<Standpoint | undefined> {
-  const [close] = await Promise.all([
-    buildings.around(place, TOP_REACH + FRONT.widest),
-    monumentsLoaded
-  ]);
+async function frontOf(place: Place, patience: number): Promise<Standpoint | undefined> {
+  const late = new Promise<undefined>(resolve => setTimeout(resolve, patience));
+  const orLate = <T>(loading: Promise<T>) => Promise.race([loading.catch(() => undefined), late]);
+  await orLate(monumentsLoaded);
   const monument = monumentAt(place);
-  const { lng, lat } = monument ?? highest(place, TOP_REACH, FINE, close);
+  const close = monument ? undefined : await orLate(buildings.around(place, TOP_REACH + FRONT.widest));
+  const { lng, lat } = monument ?? (close ? highest(place, TOP_REACH, FINE, close) : place);
   const centre = { lng, lat };
-  const height = monument?.height ?? roofAt(centre, close);
+  const height = monument?.height ?? (close ? roofAt(centre, close) : UNKNOWN.height);
   if (!monument && height <= EYE) {
     return undefined;
   }
+  const towards = { ...centre, ground: await terrain.height(centre), roof: height / 2, lift: 0 };
   const width = monument
     ? Math.max(...monument.footprint.map(corner => Math.hypot(...corner)))
-    : widthOf(centre, close);
+    : close ? widthOf(centre, close) : UNKNOWN.width;
   const distances = DISTANCES.map(times =>
     Math.min(FRONT.farthest, Math.max(FRONT.closest, times * height, times * 0.8 * width))
   );
   const reach = Math.max(...distances) + width + TOP_REACH;
   const [ground, roofs] = await Promise.all([
     terrain.around(place, reach),
-    buildings.around(place, reach)
+    orLate(buildings.around(place, reach))
   ]);
   const altitude = (spot: Place) => {
     const { x, y } = project(spot);
@@ -271,7 +275,7 @@ async function frontOf(place: Place): Promise<Standpoint | undefined> {
     return undefined;
   }
   front = best.place;
-  const towards = { ...centre, roof: height / 2, lift: 0 };
+  guess = roofs ? undefined : { from: front, of: place };
   return { place: front, bearing: bearingTo(front, centre), towards };
 }
 
@@ -396,9 +400,12 @@ self.onmessage = async ({ data }: MessageEvent<LightRequest | LoadRequest>) => {
   if (id === latest) {
     await show(data, place, ground, roofs);
   }
-  if (!roofs) {
+  if (!roofs || guess) {
     try {
       const late = await loading;
+      if (id !== latest) {
+        return;
+      }
       const spot = await stand(data);
       if (id === latest && groundDistance(place, spot.place) > 1) {
         self.postMessage({ id, ...(await land(spot, data.lift)) } satisfies LightResult);

@@ -212,9 +212,11 @@ export class Jupytour {
     this.tour = new Tour(bar, {
       opened: touring,
       visit: (stop, stops) => {
+        this.lookNext = false;
+        this.tour.looking = this.scene.isLooking;
         this.tray.mark(stop, stops);
         this.scene.visit(stop);
-        this.worker.postMessage({ soon: stop } satisfies LoadRequest);
+        this.prepare(stop);
         this.daylight.moveTo(stop);
         this.menus.showPlace(stop);
         this.answer(stop);
@@ -572,7 +574,12 @@ export class Jupytour {
     if (!this.working) {
       this.working = true;
       clearTimeout(this.slow);
-      this.slow = window.setTimeout(() => (this.tray.loading = true), SLOW);
+      this.slow = window.setTimeout(() => {
+        this.tray.loading = true;
+        if (this.lookNext) {
+          this.tour.wait();
+        }
+      }, SLOW);
       const targets = [...this.highlights, ...this.tour.stops].map(stop => ({ ...stop, climb: climbFor(stop) }));
       const { name: _, ...asked } = this.asked;
       this.answering = this.asked;
@@ -608,10 +615,11 @@ export class Jupytour {
       return;
     }
     if ('place' in result && !('near' in result)) {
-      this.facing ??= result.bearing;
+      const isBetter = this.scene.isLooking && !!result.towards && groundDistance(this.place, result.place) > 1;
+      this.facing = this.going.bearing ?? result.bearing ?? this.facing;
       this.standOn(result);
       this.scene.stand(result);
-      if (this.lookNext && !this.asked) {
+      if (isBetter || (this.lookNext && !this.asked)) {
         this.lookNext = false;
         this.scene.look(result.towards ?? this.bestView());
       }
@@ -626,6 +634,7 @@ export class Jupytour {
     if ('missing' in result) {
       this.arriving = false;
       this.lookNext = false;
+      this.tour.looking = this.scene.isLooking;
       this.message.show(
         result.missing === 'terrain'
           ? 'The terrain here did not load. Check your internet and try again.'
@@ -639,9 +648,17 @@ export class Jupytour {
     this.hasBuildings = result.hasBuildings;
     this.answered = this.place;
     this.listHighlights();
-    if (this.tour.stop) {
-      this.answer(this.tour.stop);
+    const { stop, next } = this.tour;
+    if (stop) {
+      this.answer(stop);
     }
+    if (next && result.hasBuildings) {
+      this.prepare(next);
+    }
+  }
+
+  private prepare(stop: Stop): void {
+    this.worker.postMessage({ soon: stop } satisfies LoadRequest);
   }
 
   private stand(): void {

@@ -42,6 +42,10 @@ export class Tour {
     return this.stops[this.index];
   }
 
+  get next(): Stop | undefined {
+    return this.stops[this.index + 1];
+  }
+
   get isOpen(): boolean {
     return this.stops.length > 0;
   }
@@ -56,6 +60,10 @@ export class Tour {
 
   set looking(looking: boolean) {
     this.card.looking = looking;
+  }
+
+  wait(): void {
+    this.card.wait();
   }
 
   answer(question: string, answer = '', reason = ''): void {

@@ -436,6 +436,7 @@ export class Scene {
       pitch: OVERVIEW.pitch,
       bearing: stop.bearing ?? map.getBearing()
     };
+    // A turn that starts before the ground is there ends up under it, so it waits until the map is idle.
     const orbit = () => {
       if (flight === this.flight) {
         const bearing = map.getBearing() + ORBIT.degrees;
@@ -446,7 +447,6 @@ export class Scene {
       map.jumpTo(camera);
     } else if (groundDistance(map.getCenter(), stop) > LONGEST_FLIGHT) {
       map.jumpTo(camera);
-      // A turn that starts before the ground is there ends up under it.
       map.once('idle', orbit);
     } else {
       map.flyTo({ ...camera, duration: FLIGHT });
@@ -457,7 +457,7 @@ export class Scene {
       });
       map.once('moveend', () => {
         resized.unsubscribe();
-        orbit();
+        map.once('idle', orbit);
       });
     }
   }
@@ -512,8 +512,7 @@ export class Scene {
   }
 
   private face(target: Spot): void {
-    const { roof = 0, lift = EYE } = target;
-    const ground = this.map.queryTerrainElevation(target) ?? this.height;
+    const { ground = this.map.queryTerrainElevation(target) ?? this.height, roof = 0, lift = EYE } = target;
     const rise = ground + roof + lift - this.eye().altitude;
     const tilt = Math.atan2(rise, groundDistance(this.place, target));
     this.turn(bearingTo(this.place, target), 90 + (tilt * 180) / Math.PI);
