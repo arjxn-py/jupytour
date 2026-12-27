@@ -8,10 +8,13 @@ import type {
 } from 'maplibre-gl';
 
 import { OSM_URL, OSM_ZOOM } from './buildings';
+import { lookAt, type Look } from './cities';
+import { dress } from './facades';
 import type { Stop } from './highlights';
 import type { Models } from './models';
+import { skyLayer } from './sky';
 import { TILE, TILE_URL } from './terrain';
-import { replaceMonuments } from './tiles';
+import { restyleBuildings } from './tiles';
 import type { View } from './view';
 
 const PREFIX = 'jupytour-';
@@ -23,13 +26,17 @@ const FAR = `${PREFIX}far`;
 export const BUILDINGS = `${PREFIX}buildings`;
 export const LANDMARKS = `${PREFIX}landmarks`;
 const SATELLITE = `${PREFIX}satellite`;
+const SEA = `${PREFIX}sea`;
+const BRIDGES = `${PREFIX}bridges`;
+const CONTACT = `${PREFIX}contact`;
 export const PEAKS = `${PREFIX}peaks`;
 export const NAMES = [LANDMARKS, PEAKS];
 
 const TOWNS = `${PREFIX}towns`;
 const MODELS = `${PREFIX}models`;
+const SKY = `${PREFIX}sky`;
 
-const TOP = [FAR, NEAR, SHADE, BUILDINGS, MODELS, TOWNS, PEAKS, LANDMARKS];
+const TOP = [FAR, NEAR, SHADE, BUILDINGS, MODELS, SKY, TOWNS, PEAKS, LANDMARKS];
 
 export interface Light {
   image: ImageBitmap;
@@ -61,22 +68,33 @@ const LOWEST_DETAIL = 5;
 const DETAILED = 12;
 const CLOSE_BY = 0.002;
 
+// Only the most detailed tiles have buildings, so a skyline would vanish while you turn. This is about 6 km.
+const SKYLINE = 0.0002;
+
 // On the map, the light on the ground shows through the buildings.
 const SEE_THROUGH = 0.6;
 
 const OSM_ATTRIBUTION =
   '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const IMAGERY_TILE = 256;
-const WALLS = ['#e2dcd2', '#d4ccc0', '#ebe7df', '#cbc6be', '#d8cdbd', '#bfc0bf'];
 const COLOURFUL = 0.35;
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const NAME: ExpressionSpecification = [
   'coalesce', ['get', 'name_en'], ['get', 'name:latin'], ['get', 'name']
 ];
 
-// The last digit of an id is the kind of OpenStreetMap object, so it is the same for most buildings.
-const WALL: ExpressionSpecification = [
-  'to-color', ['at', ['%', ['floor', ['/', ['coalesce', ['id'], 0], 10]], WALLS.length], ['literal', WALLS]]
+const wallColour = ({ walls }: Look): ExpressionSpecification => {
+  const wall: ExpressionSpecification = [
+    'to-color', ['at', ['%', ['get', 'seed'], walls.length], ['literal', walls]]
+  ];
+  return ['interpolate', ['linear'], COLOURFUL, 0, wall, 1, ['to-color', ['get', 'colour'], wall]];
+};
+
+// The shader needs the width and the seed too, so they travel as the last centimetres of the height.
+const HEIGHT: ExpressionSpecification = [
+  '+',
+  ['coalesce', ['get', 'render_height'], 0],
+  ['/', ['+', ['*', ['get', 'width'], 10], ['%', ['get', 'seed'], 10]], 10000]
 ];
 
 const dem = {
@@ -124,6 +142,45 @@ const LAYERS: LayerSpecification[] = [
     layout: { visibility: 'none' },
     paint: { 'raster-fade-duration': 150, 'raster-brightness-min': 0.06, 'raster-saturation': 0.1 }
   },
+  {
+    id: SEA,
+    type: 'fill',
+    source: OSM,
+    'source-layer': 'water',
+    layout: { visibility: 'none' },
+    paint: { 'fill-color': '#4b83a3', 'fill-opacity': 0.72, 'fill-antialias': false }
+  },
+  {
+    id: BRIDGES,
+    type: 'line',
+    source: OSM,
+    'source-layer': 'transportation',
+    minzoom: 12,
+    filter: ['all', ['==', ['get', 'brunnel'], 'bridge'], ['!', ['in', ['get', 'class'], ['literal', ['rail', 'transit', 'ferry']]]]],
+    layout: { visibility: 'none' },
+    paint: {
+      'line-color': '#c9c2b6',
+      'line-width': [
+        'interpolate', ['exponential', 2], ['zoom'],
+        12, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], 0.65, ['path', 'track'], 0.15, 0.4],
+        22, ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], 660, ['path', 'track'], 150, 400]
+      ]
+    }
+  },
+  {
+    id: CONTACT,
+    type: 'line',
+    source: OSM,
+    'source-layer': 'building',
+    minzoom: 14,
+    filter: ['!', ['to-boolean', ['get', 'hide_3d']]],
+    paint: {
+      'line-color': '#10141c',
+      'line-opacity': 0.28,
+      'line-width': ['interpolate', ['exponential', 2], ['zoom'], 14, 1.6, 22, 410],
+      'line-blur': ['interpolate', ['exponential', 2], ['zoom'], 14, 1.2, 22, 300]
+    }
+  },
   { id: FAR, type: 'raster', source: FAR, paint: INSTANT },
   { id: NEAR, type: 'raster', source: NEAR, paint: INSTANT },
   {
@@ -145,11 +202,8 @@ const LAYERS: LayerSpecification[] = [
     minzoom: 13,
     filter: ['!', ['to-boolean', ['get', 'hide_3d']]],
     paint: {
-      'fill-extrusion-color': [
-        'interpolate', ['linear'], COLOURFUL, 0, WALL, 1, ['to-color', ['get', 'colour'], WALL]
-      ],
       'fill-extrusion-opacity': SEE_THROUGH,
-      'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 0],
+      'fill-extrusion-height': HEIGHT,
       'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0]
     }
   },
@@ -209,8 +263,8 @@ export function showLight(map: MapLibre, shown: boolean): void {
   map.setPaintProperty(BUILDINGS, 'fill-extrusion-opacity', shown ? SEE_THROUGH : 1);
 }
 
-export function showLandmarks(map: MapLibre, shown: boolean): void {
-  map.setPaintProperty(LANDMARKS, 'text-opacity', shown ? 1 : 0);
+export function showNames(map: MapLibre, shown: boolean): void {
+  [TOWNS, ...NAMES].forEach(id => map.setLayoutProperty(id, 'visibility', shown ? 'visible' : 'none'));
 }
 
 export function showHighlights(map: MapLibre, highlights: Stop[]): void {
@@ -233,12 +287,15 @@ export function hasImagery(map: MapLibre): boolean {
 }
 
 export function showSatellite(map: MapLibre, shown: boolean): void {
-  const order = map.getLayersOrder().filter(id => id !== SATELLITE);
+  const photo = [SATELLITE, SEA, BRIDGES];
+  const order = map.getLayersOrder().filter(id => !photo.includes(id));
   const highest = order.findLastIndex(id => isRaster(map, id));
-  if (highest >= 0) {
-    map.moveLayer(SATELLITE, order[highest + 1]);
+  for (const id of photo) {
+    if (highest >= 0) {
+      map.moveLayer(id, order[highest + 1]);
+    }
+    map.setLayoutProperty(id, 'visibility', shown ? 'visible' : 'none');
   }
-  map.setLayoutProperty(SATELLITE, 'visibility', shown ? 'visible' : 'none');
 }
 
 export interface SceneryOptions {
@@ -252,7 +309,7 @@ export function addScenery(
   models: Models,
   { imagery, canRaise, isGlobe }: SceneryOptions
 ): () => void {
-  const restoreMonuments = replaceMonuments(map);
+  const restoreBuildings = restyleBuildings(map);
   const before = { glyphs: map.getGlyphs(), sky: map.getSky(), light: map.getLight(), terrain: map.getTerrain() };
   const tileZooms = new Map<Source, Source['calculateTileZoom']>();
   const [lowest] = map.getLayersOrder();
@@ -269,6 +326,15 @@ export function addScenery(
     }
   };
   const flatten = () => bend(isGlobe() && map.getZoom() < FLAT_ZOOM);
+  let look: Look | undefined;
+  const decorate = () => {
+    const here = lookAt(map.getCenter());
+    if (here !== look) {
+      look = here;
+      dress(map, look);
+      map.setPaintProperty(BUILDINGS, 'fill-extrusion-color', wallColour(look));
+    }
+  };
   const settle = () => {
     const order = map.getLayersOrder();
     if (canRaise() && order.slice(-TOP.length).join() !== TOP.join()) {
@@ -316,6 +382,8 @@ export function addScenery(
   map.addLayer(layer, lowest);
   LAYERS.forEach(layer => map.addLayer(layer, TOP.includes(layer.id) ? undefined : lowest));
   map.addLayer(models.layer, TOWNS);
+  map.addLayer(skyLayer(SKY), TOWNS);
+  decorate();
   settle();
   const satellite = map.getSource(SATELLITE)!;
   const tileZoom = satellite.calculateTileZoom!;
@@ -324,6 +392,13 @@ export function addScenery(
     return Math.round(centre) < DETAILED ? Math.min(zoom, DETAILED - 1)
       : distance < CLOSE_BY ? Math.max(zoom, DETAILED)
       : zoom;
+  };
+  map.setSourceTileLodParams(ZOOM_LEVELS_ON_SCREEN, 3, OSM);
+  const buildings = map.getSource(OSM)!;
+  const buildingZoom = buildings.calculateTileZoom!;
+  buildings.calculateTileZoom = (centre, distance, ...rest) => {
+    const zoom = buildingZoom(centre, distance, ...rest);
+    return centre >= OSM_ZOOM && distance < SKYLINE ? Math.max(zoom, OSM_ZOOM) : zoom;
   };
   flatten();
   map.setTerrain({ source: GROUND, exaggeration: 1 });
@@ -340,6 +415,7 @@ export function addScenery(
   const listeners = [
     map.on('terrain', ground),
     map.on('styledata', settle),
+    map.on('move', decorate),
     map.on('zoom', flatten),
     map.on('projectiontransition', flatten)
   ];
@@ -351,9 +427,10 @@ export function addScenery(
       map.setTerrain(terrain && map.getSource(terrain.source) ? terrain : null);
     }
     bend(isGlobe());
-    [...LAYERS, layer, models.layer].forEach(({ id }) => map.removeLayer(id));
+    dress(map);
+    [...LAYERS.map(({ id }) => id), layer.id, MODELS, SKY].forEach(id => map.removeLayer(id));
     [GROUND, SHADE, NEAR, FAR, OSM, LANDMARKS, SATELLITE].forEach(id => map.removeSource(id));
-    restoreMonuments();
+    restoreBuildings();
     map.setGlyphs(before.glyphs);
     map.setSky(before.sky);
     map.setLight(before.light);
