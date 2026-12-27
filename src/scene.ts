@@ -446,7 +446,8 @@ export class Scene {
       map.jumpTo(camera);
     } else if (groundDistance(map.getCenter(), stop) > LONGEST_FLIGHT) {
       map.jumpTo(camera);
-      orbit();
+      // A turn that starts before the ground is there ends up under it.
+      map.once('idle', orbit);
     } else {
       map.flyTo({ ...camera, duration: FLIGHT });
       const resized = map.on('resize', () => {

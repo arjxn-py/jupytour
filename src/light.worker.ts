@@ -37,6 +37,10 @@ export interface LightRequest {
   targets: (Stop & { climb?: Climb })[];
 }
 
+export interface LoadRequest {
+  soon: Place;
+}
+
 interface Standpoint {
   place: Place;
   bearing?: number;
@@ -94,7 +98,8 @@ const SIDES = [0, 30, -30, 60, -60, 90, -90];
 const TURNS = [0, 15, -15, 30, -30, 45, -45, 60, -60];
 const FRONT = { closest: 60, farthest: 1500, widest: 150, shown: 0.4 };
 const DISTANCES = [4, 3, 5, 2.2];
-const ROOF_PATIENCE = { climbing: 6000, standing: 600 };
+const SOON_REACH = 600;
+const ROOF_PATIENCE = { front: 12_000, climbing: 6000, standing: 600 };
 const TOP_REACH = 25;
 // Some places share a name, such as Jantar Mantar in Delhi and in Jaipur.
 const SAME_NAME = 2000;
@@ -172,7 +177,7 @@ async function stand({ place, bearing, climb }: LightRequest): Promise<Standpoin
   }
   let patience = ROOF_PATIENCE.climbing;
   if (climb === 'front') {
-    const front = await inTime(frontOf(place), patience);
+    const front = await inTime(frontOf(place), ROOF_PATIENCE.front);
     if (front) {
       return front;
     }
@@ -360,7 +365,12 @@ function fail(id: number, missing: 'terrain' | 'buildings', error: unknown): voi
   }
 }
 
-self.onmessage = async ({ data }: MessageEvent<LightRequest>) => {
+self.onmessage = async ({ data }: MessageEvent<LightRequest | LoadRequest>) => {
+  if ('soon' in data) {
+    terrain.around(data.soon, SOON_REACH).catch(() => {});
+    buildings.around(data.soon, SOON_REACH).catch(() => {});
+    return;
+  }
   const { id, cell } = data;
   latest = id;
   let place: Place;

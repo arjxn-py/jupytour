@@ -11,7 +11,7 @@ import { edit } from './editor';
 import { Heights } from './heights';
 import { climbFor, highlightsAround, highlightsAt, type Climb, type Highlight, type Stop } from './highlights';
 import { away } from './horizon';
-import type { Footing, LightRequest, LightResult } from './light.worker';
+import type { Footing, LightRequest, LightResult, LoadRequest } from './light.worker';
 import { Menus } from './menus';
 import { Message } from './message';
 import { KEEPS_PLACES, PARIS, isSame, nearestDestination, savePlaces, savedPlaces, type Destination } from './places';
@@ -210,6 +210,9 @@ export class Jupytour {
       visit: (stop, stops) => {
         this.tray.mark(stop, stops);
         this.scene.visit(stop);
+        this.worker.postMessage({ soon: stop } satisfies LoadRequest);
+        this.daylight.moveTo(stop);
+        this.menus.showPlace(stop);
         this.answer(stop);
         if (stops.some(other => this.isInRange(other) && !this.inSight.has(keyOf(other)))) {
           this.relight();
@@ -306,6 +309,12 @@ export class Jupytour {
     known: string | null,
     climb?: Climb
   ): Promise<void> {
+    if (groundDistance(this.place, place) > RANGE) {
+      this.area = undefined;
+      this.empty = 'loading';
+      this.highlights = [];
+      this.listHighlights();
+    }
     this.arriving = true;
     this.facing = place.bearing;
     this.going = place;
@@ -322,10 +331,6 @@ export class Jupytour {
 
   private goTo(destination: Destination): void {
     this.tour.end();
-    this.area = undefined;
-    this.empty = 'loading';
-    this.highlights = [];
-    this.listHighlights();
     void highlightsAt(destination);
     this.scene.travel({ bearing: 0, ...destination }, destination.zoom);
     void this.standAt(destination, destination.name);
@@ -567,7 +572,7 @@ export class Jupytour {
     const [nearest] = [...this.highlights].sort((a, b) => distance(a) - distance(b));
     const near = nearest && distance(nearest) < NEARBY ? `Near ${nearest.name}` : 'Open ground';
     this.tray.showPlace(this.placeName ?? near);
-    this.menus.showPlace(this.place);
+    this.menus.showPlace(this.tour.stop ?? this.place);
   }
 
   private standOn(footing: Footing): void {
@@ -577,7 +582,7 @@ export class Jupytour {
     this.showPlace();
     this.tray.showHeight(footing.height + footing.roof);
     this.heights.show(footing, this.lift);
-    this.daylight.moveTo(this.place);
+    this.daylight.moveTo(this.tour.stop ?? this.place);
     this.stand();
     this.showPeople();
   }
