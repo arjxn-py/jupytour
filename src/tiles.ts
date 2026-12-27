@@ -3,7 +3,7 @@ import { fromVectorTileJs } from '@maplibre/vt-pbf';
 import { PbfReader } from 'pbf';
 import type { Map as MapLibre, RequestTransformFunction } from 'maplibre-gl';
 
-import { covers, type Ring } from './buildings';
+import { covers, OSM_ZOOM, type Ring } from './buildings';
 import { MONUMENTS, monumentsLoaded, type Monument } from './monuments';
 import { metresPerPixel, project, TILE_TIMEOUT, unproject, WORLD, type Point } from './terrain';
 
@@ -162,7 +162,7 @@ export function restyleBuildings(map: MapLibre): () => void {
   };
   const transform: RequestTransformFunction = (url, type) => {
     const [z, x, y] = TILE_PATH.exec(url)?.slice(1).map(Number) ?? [];
-    if (!(z >= BUILDINGS_FROM)) {
+    if (!(z >= BUILDINGS_FROM && z <= OSM_ZOOM)) {
       return before?.(url, type);
     }
     let edited = urls.get(url);

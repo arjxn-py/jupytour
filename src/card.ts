@@ -142,6 +142,10 @@ export class Card {
     this.find('unfold').textContent = unfolded ? 'Less' : 'More';
   }
 
+  wait(): void {
+    this.find('cardLook').textContent = 'Loading…';
+  }
+
   set looking(looking: boolean) {
     this.find('cardLook').textContent = looking ? 'Back to the map' : 'Stand here';
   }

@@ -1,18 +1,18 @@
 ---
 name: jupytour
-description: 'Make a 3D tour of real places anywhere on Earth with Jupytour: a city, the wonders of the world, a trip, a book, a piece of history or a family story. Also add, remove or reorder the stops of a tour.'
+description: 'Show real places anywhere on Earth in 3D and make a tour of them with Jupytour: a city, the wonders of the world, the highest mountains, a trip, a book, a film, a piece of history or a family story. Use it whenever someone wants to see, visit or be shown places, even without the word tour. Also add, remove or reorder the stops of a tour.'
 ---
 
-Use this when someone wants to tour, visit or stand at real places. It is for the chat in JupyterLab. To add an example tour to the Jupytour repository, follow `AGENTS.md` instead.
+Use this when someone wants to see, tour, visit or stand at real places. "Show me the highest mountains" is a request for a tour, not for a table. It is for the chat in JupyterLab. To add an example tour to the Jupytour repository, follow `AGENTS.md` instead.
 
 ## Make a tour
 
-1. Choose the stops, as described below. Do not ask questions first, unless you cannot tell what the tour is about.
+1. Choose the stops, as described below. Do not ask questions first, unless you cannot tell what the tour is about. For an ancient city, use the title of its best-known building, because the article about the city puts people far away from it: `Al-Khazneh` instead of `Petra`, `El Castillo, Chichen Itza` instead of `Chichen Itza`.
 2. Look up all of them at once with `browser_fetch`, with the titles of their English Wikipedia articles separated by `%7C`:
 
    `https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=extracts%7Ccoordinates&exintro=1&explaintext=1&exsentences=4&exlimit=20&colimit=max&coprimary=all&redirects=1&titles=Taj%20Mahal%7CMehtab%20Bagh%7CAgra%20Fort`
 
-   A page without `coordinates` cannot be a stop. Find the right title with `https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&list=search&srlimit=5&srprop=&srsearch=<words>`, or choose another place.
+   A page without `coordinates` cannot be a stop. Find the right title with `https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&list=search&srlimit=5&srprop=&srsearch=<words>`, or choose another place. Search once for each title at most, because the user is waiting: a tour with one stop less is better than a slow one.
 
 3. Run `jupytour:make-tour` with `execute_command`:
 
@@ -46,11 +46,18 @@ It makes a new map and opens it. The result has the `path` of the map and the `s
 ## Fill in a stop
 
 - `title`: the exact title of the article. Never write coordinates.
-- `text`: one or two short sentences, at most 600 characters, about what happened here or why it is in this tour. Write in your own words, in the language of the user. Use only facts from the article you looked up or from the user. Without a `text`, visitors read the start of the article.
+- `text`: one or two short sentences, about 200 characters, about what happened here or why it is in this tour. Write in your own words, in the language of the user. Without a `text`, visitors read the start of the article.
 - `hour`: the light, only when it matters. 0 is sunrise, 0.5 is noon and 1 is sunset. It is not a time on the clock.
 - `kind`: only for a place that is not famous. `Landmark` is a building to look at, `Peak` a mountain, `Street` or `Square` a view along it, and `Viewpoint` the exact spot.
 
 Do not write what can be seen from a stop. Jupytour works that out and shows it.
+
+## Write only what you know
+
+Every fact in a `text` comes from the articles you looked up or from the user. Your own memory is not a source.
+
+- **A family or personal story.** Mention the person only at the places the user named, and say no more about them there than the user did. Never add where they lived, walked, worked or waited, or what they felt. At every other stop, write about the place and leave the person out. Do not tie the person to a building: write "He was born in Lahore.", not "He was born in the shadow of this fort." "He had a shop near Jama Masjid" does not say that he lived in the old city.
+- **A book, a film or a legend.** Check each scene before you write it: search for both names with `https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&list=search&srlimit=3&srprop=snippet&srsearch=%22Leadenhall%20Market%22%20%22Harry%20Potter%22` and read the snippets. Send these searches together, once. Leave out every place that they do not confirm.
 
 ## Change a tour
 
@@ -72,4 +79,4 @@ A place without a position in Wikipedia, such as a home or a school, cannot be a
 ## Guidelines
 
 - Say which places you left out, and why.
-- Keep the final answer short: the name of the tour, its stops, and that **Take the tour** starts it and **Stand here** puts them in each place.
+- Keep the final answer to three short sentences: the name of the tour, how many stops it has, and that **Take the tour** starts it and **Stand here** puts them in each place. Do not repeat the stops or their texts, because the map shows them.

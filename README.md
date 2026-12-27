@@ -15,6 +15,7 @@ Jupytour turns a map into places you can stand in. It knows about 109,000 famous
 - **Take a tour.** Go anywhere on the map and the famous places around you are listed, with photos and a short text. Press **Take the tour**.
 - **See the real view.** Stand on a peak, a roof or a street. Drag to look around, scroll to zoom in, walk with W A S D or the arrow keys, and hold Shift to run. The famous places in sight have a name and a distance.
 - **Make your own tour.** Star places or add any spot, write what visitors should know, and put the stops in order. The tour is saved inside the map file, so you can share it like any other file.
+- **Ask for a tour.** Tell the AI in the Jupyter chat what you want to see, and it [makes the tour for you](#ask-for-a-tour).
 - **Go together.** People on the same map see each other only when they really could, and can talk or leave notes.
 
 <p align="center"><img src="https://raw.githubusercontent.com/arjxn-py/jupytour/main/docs/tour.webp" width="860" alt="The tour of Agra, with a card about the Taj Mahal and photos of the three stops"></p>
@@ -49,6 +50,25 @@ This installs JupyterLab and JupyterGIS too.
 Already have a JupyterGIS map? Open it and press **Jupytour** in its toolbar. Your layers and Jupyter stay as they are.
 
 Six tours are ready to open in [`examples`](https://github.com/arjxn-py/jupytour/tree/main/examples): [Agra](https://github.com/arjxn-py/jupytour/blob/main/examples/agra.jGIS), [Everest](https://github.com/arjxn-py/jupytour/blob/main/examples/everest.jGIS), [Jaipur](https://github.com/arjxn-py/jupytour/blob/main/examples/jaipur.jGIS), [Paris](https://github.com/arjxn-py/jupytour/blob/main/examples/paris.jGIS), [Rio de Janeiro](https://github.com/arjxn-py/jupytour/blob/main/examples/rio.jGIS) and [San Francisco](https://github.com/arjxn-py/jupytour/blob/main/examples/san-francisco.jGIS).
+
+## Ask for a tour
+
+Jupytour can use the AI in the [Jupyter chat](https://github.com/jupyterlab/jupyter-ai-lite):
+
+```bash
+pip install "jupytour[chat]"
+```
+
+1. Open **Settings → Jupyternaut Settings**, press **Add provider**, and enter the API key of your AI. Without a key, choose OpenRouter and press **Connect with OpenRouter**.
+2. Open **Jupyter Chat** in the left sidebar and start a new chat.
+3. Write what you want to see:
+   - "Make me a tour of the seven wonders of the world."
+   - "Show me the places in Harry Potter that are real."
+   - "My grandfather was born in Lahore and had a shop near Jama Masjid in Delhi. Make a tour of his life."
+
+The AI looks the places up in Wikipedia, writes a short text for each stop and opens the tour. It can make mistakes, so read the texts before you share them.
+
+The [online demo](https://arjxn-py.github.io/jupytour/lab/index.html?path=agra.jGIS) has the chat too: press **Show Jupyter** first.
 
 ## Make a tour with Python
 
@@ -88,7 +108,7 @@ A `Tour` is also a JupyterGIS [`GISDocument`](https://jupytergis.readthedocs.io/
 - Landmarks such as the Taj Mahal and the Eiffel Tower have a [detailed 3D model](https://arjxn-py.github.io/jupytour-models/). The others are simple blocks.
 - Trees are not part of the data, so a real view can be more blocked than the one you see here.
 - You can stand anywhere between 72° north and 72° south. What is in sight is worked out up to 30 km away.
-- The texts are in English.
+- The texts about famous places are in English.
 - In the browser version you are on your own, and your places are gone when you close the page. Install Jupytour to keep them and to meet other people.
 
 ## Where the data comes from
