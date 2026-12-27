@@ -7,11 +7,13 @@ import {
 } from '@jupytergis/schema';
 import { ILabShell, IRouter, type JupyterFrontEnd, type JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { Dialog, ICommandPalette, Notification, showDialog } from '@jupyterlab/apputils';
+import { PathExt } from '@jupyterlab/coreutils';
 import { ILauncher } from '@jupyterlab/launcher';
 import type { Contents } from '@jupyterlab/services';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { IStateDB } from '@jupyterlab/statedb';
 import { CommandToolbarButton, LabIcon } from '@jupyterlab/ui-components';
+import { UUID } from '@lumino/coreutils';
 import type { Map as MapLibre } from 'maplibre-gl';
 
 import logo from '../docs/logo.svg';
@@ -109,8 +111,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
 
     const { commands, serviceManager } = app;
     const { contents } = serviceManager;
-    const running = new Map<IJupyterGISModel, Jupytour>();
-    const starting = new Set<IJupyterGISModel>();
+    const running = new Map<IJupyterGISWidget, Jupytour>();
+    const starting = new Set<IJupyterGISWidget>();
     const made = new Set<string>();
     const refresh = () => commands.notifyCommandChanged(TOGGLE);
     const current = () => tracker.currentWidget?.model;
@@ -125,6 +127,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
       new Jupyter(commands, labShell, state, isHidden => {
         running.forEach(({ menus }) => menus.showJupyter(isHidden));
       });
+
+    const isInNotebook = ({ node }: IJupyterGISWidget) => !!node.closest('.jp-OutputArea');
 
     const makeRoom = () => {
       if (matchMedia(SMALL_SCREEN).matches) {
@@ -157,16 +161,22 @@ const plugin: JupyterFrontEndPlugin<void> = {
         });
         return;
       }
+      const inNotebook = isInNotebook(widget);
+      if (inNotebook) {
+        map.getContainer().dataset.lmSuppressShortcuts = 'true';
+      }
       const started = new Jupytour({
         map,
         model,
-        path: contents.localPath(model.filePath),
+        // JupyterGIS gives all maps without a file the same name.
+        path: PathExt.extname(model.filePath) ? contents.localPath(model.filePath) : UUID.uuid4(),
         serverSettings: serviceManager.serverSettings,
         imagery: { ...IMAGERY, ...(custom?.get('imagery').composite as Partial<Imagery>) },
         resume,
         inView,
+        inNotebook,
         toggleJupyter:
-          jupyter ?
+          jupyter && !inNotebook ?
             () => {
               if (jupyter.isHidden) {
                 jupyter.show();
@@ -179,12 +189,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
         touring: makeRoom,
         stopped: () => {
           jupyter?.show();
-          running.delete(model);
+          running.delete(widget);
           refresh();
           commands.notifyCommandChanged(PANELS);
         }
       });
-      running.set(model, started);
+      running.set(widget, started);
       started.menus.showJupyter(!!jupyter?.isHidden);
       commands.notifyCommandChanged(PANELS);
     };
@@ -193,17 +203,18 @@ const plugin: JupyterFrontEndPlugin<void> = {
       const custom = await loadedSettings;
       await jupyter?.ready;
       const isMade = made.has(contents.localPath(widget.model.filePath));
-      if (custom?.get('hideJupyter').composite && !isMade && tracker.currentWidget === widget) {
+      const isShown = tracker.currentWidget === widget && !isInNotebook(widget);
+      if (custom?.get('hideJupyter').composite && !isMade && isShown) {
         jupyter?.hide(widget);
       }
     };
 
     const open = async (widget: IJupyterGISWidget, resume = false): Promise<void> => {
       const { model } = widget;
-      if (starting.has(model)) {
+      if (starting.has(widget)) {
         return;
       }
-      starting.add(model);
+      starting.add(widget);
       try {
         await waitFor(widget, isAny);
         if (resume ? isTour(model) && isMapLibre(model) : isMapLibre(model) || (await switchRenderer(model))) {
@@ -215,19 +226,19 @@ const plugin: JupyterFrontEndPlugin<void> = {
           await start(widget, resume, inView);
         }
       } finally {
-        starting.delete(model);
-        if (!running.has(model)) {
+        starting.delete(widget);
+        if (!running.has(widget)) {
           jupyter?.show();
         }
         refresh();
       }
     };
 
-    const seen = new WeakSet<IJupyterGISModel>();
+    const seen = new WeakSet<IJupyterGISWidget>();
     const resume = () => {
       const widget = tracker.currentWidget;
-      if (widget && !seen.has(widget.model)) {
-        seen.add(widget.model);
+      if (widget && !seen.has(widget)) {
+        seen.add(widget);
         void open(widget, true);
       }
     };
@@ -264,10 +275,10 @@ const plugin: JupyterFrontEndPlugin<void> = {
       caption: 'Tour this place in 3D',
       isEnabled: () => !!current(),
       isToggleable: true,
-      isToggled: () => !!current() && running.has(current()!),
+      isToggled: () => !!tracker.currentWidget && running.has(tracker.currentWidget),
       execute: async () => {
         const widget = tracker.currentWidget;
-        const jupytour = widget && running.get(widget.model);
+        const jupytour = widget && running.get(widget);
         if (jupytour) {
           jupytour.stop();
         } else if (widget) {

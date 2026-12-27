@@ -487,8 +487,10 @@ export class Scene {
     handlers.forEach(handler => (looking ? handler.disable() : handler.enable()));
     this.map.setMaxPitch(looking ? 179 : this.maxPitch);
     this.map.setVerticalFieldOfView(this.fieldOfView);
-    this.map.getContainer().classList.toggle('jp-Jupytour-looking', looking);
-    if (looking) {
+    const container = this.map.getContainer();
+    container.classList.toggle('jp-Jupytour-looking', looking);
+    // In a notebook, running a cell moves on to the next one, and the keyboard stays there.
+    if (looking && (!container.closest('.jp-OutputArea') || container.contains(document.activeElement))) {
       this.map.getCanvas().focus();
     }
     this.events.look(looking);
