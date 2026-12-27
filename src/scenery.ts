@@ -10,6 +10,7 @@ import type {
 
 import { OSM_URL, OSM_ZOOM } from './buildings';
 import { lookAt, type Look } from './cities';
+import type { Downloads } from './downloads';
 import { dress } from './facades';
 import type { Stop } from './highlights';
 import type { Models } from './models';
@@ -338,6 +339,7 @@ export function showSatellite(map: MapLibre, shown: boolean): void {
 
 export interface SceneryOptions {
   imagery: Imagery;
+  downloads: Downloads;
   canRaise(): boolean;
   isGlobe(): boolean;
 }
@@ -346,9 +348,9 @@ export function addScenery(
   { map, layer }: View,
   models: Models,
   sky: Sky,
-  { imagery, canRaise, isGlobe }: SceneryOptions
+  { imagery, downloads, canRaise, isGlobe }: SceneryOptions
 ): () => void {
-  const restoreBuildings = restyleBuildings(map);
+  const restoreBuildings = restyleBuildings(map, OSM, downloads);
   const before = { glyphs: map.getGlyphs(), sky: map.getSky(), light: map.getLight(), terrain: map.getTerrain() };
   const tileZooms = new Map<Source, Source['calculateTileZoom']>();
   const [lowest] = map.getLayersOrder();

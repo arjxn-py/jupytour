@@ -84,7 +84,8 @@ const terrain = new Terrain(async (x, y) => {
   return decodeTerrarium(context.getImageData(0, 0, TILE, TILE).data);
 });
 
-const buildings = new Buildings();
+let here: Point = { x: 0, y: 0 };
+const buildings = new Buildings(() => here);
 
 const SHADOW = [14, 20, 44];
 const DARKNESS = 175;
@@ -382,6 +383,7 @@ self.onmessage = async ({ data }: MessageEvent<LightRequest | LoadRequest>) => {
   }
   const { id, cell } = data;
   latest = id;
+  here = project(data.place);
   let place: Place;
   let ground: TileWindow;
   try {

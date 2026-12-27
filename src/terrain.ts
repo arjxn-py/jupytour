@@ -66,6 +66,11 @@ export function tileUrl(url: string, zoom: number, x: number, y: number): string
   return url.replace('{z}', `${zoom}`).replace('{x}', `${x}`).replace('{y}', `${y}`);
 }
 
+export function tileMiddle(zoom: number, x: number, y: number): Point {
+  const size = WORLD / 2 ** zoom;
+  return { x: (x + 0.5) * size, y: (y + 0.5) * size };
+}
+
 function shortestDx(from: number, to: number): number {
   const dx = to - from;
   return dx - WORLD * Math.round(dx / WORLD);

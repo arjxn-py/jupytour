@@ -13,6 +13,7 @@ import {
   type Place
 } from './terrain';
 import { covers } from './buildings';
+import { Downloads } from './downloads';
 import { zoomFor, type Climb, type Stop } from './highlights';
 import { Horizon, type Seen } from './horizon';
 import { Inset } from './inset';
@@ -141,9 +142,11 @@ export class Scene {
     this.fieldOfView = map.getVerticalFieldOfView();
     this.heading = { bearing: map.getBearing(), pitch: LEVEL };
     this.view = new View(map);
-    this.models = new Models(map);
+    const downloads = new Downloads(() => project(map.getCenter()));
+    this.models = new Models(map, downloads);
     this.removeScenery = addScenery(this.view, this.models, this.sky, {
       imagery,
+      downloads,
       canRaise: events.canStand,
       isGlobe: events.isGlobe
     });

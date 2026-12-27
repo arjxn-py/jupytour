@@ -16,9 +16,10 @@ import {
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+import type { Downloads } from './downloads';
 import { MONUMENTS, monumentsLoaded, type Monument } from './monuments';
 import { towards, type Air, type Sun } from './sun';
-import { EARTH_RADIUS, groundDistance, moved, project, TILE_TIMEOUT, WORLD, type Place } from './terrain';
+import { EARTH_RADIUS, groundDistance, moved, project, WORLD, type Place } from './terrain';
 
 const RANGE = 15_000;
 const MIN_ZOOM = 12;
@@ -37,9 +38,8 @@ interface Model {
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-async function load(url: string): Promise<Model> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(TILE_TIMEOUT) });
-  const { scene: group } = await loader.parseAsync(await response.arrayBuffer(), '');
+async function load(data: ArrayBuffer): Promise<Model> {
+  const { scene: group } = await loader.parseAsync(data, '');
   const materials: MeshLambertMaterial[] = [];
   group.traverse(node => {
     if (node instanceof Mesh) {
@@ -78,6 +78,7 @@ export class Models {
     render: (_, { defaultProjectionData }) => this.render(defaultProjectionData.fallbackMatrix)
   };
   private readonly map: MapLibre;
+  private readonly downloads: Downloads;
   private readonly camera = new Camera();
   private readonly models = new Map<Monument, Model>();
   private readonly asked = new Set<Monument>();
@@ -86,8 +87,9 @@ export class Models {
   private sun: Sun;
   private air: Air;
 
-  constructor(map: MapLibre) {
+  constructor(map: MapLibre, downloads: Downloads) {
     this.map = map;
+    this.downloads = downloads;
   }
 
   shade(hidden: string[]): void {
@@ -186,7 +188,7 @@ export class Models {
     }
     this.asked.add(monument);
     try {
-      this.models.set(monument, await load(monument.model));
+      this.models.set(monument, await load(await this.downloads.get(monument.model, project(monument))));
     } catch (error) {
       console.error(error);
       setTimeout(() => this.asked.delete(monument), RETRY);
