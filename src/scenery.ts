@@ -3,6 +3,7 @@ import type {
   GeoJSONSource,
   ImageSource,
   LayerSpecification,
+  LightSpecification,
   Map as MapLibre,
   Source
 } from 'maplibre-gl';
@@ -12,7 +13,8 @@ import { lookAt, type Look } from './cities';
 import { dress } from './facades';
 import type { Stop } from './highlights';
 import type { Models } from './models';
-import { skyLayer } from './sky';
+import type { Sky } from './sky';
+import { css, type Air, type Sun } from './sun';
 import { TILE, TILE_URL } from './terrain';
 import { restyleBuildings } from './tiles';
 import type { View } from './view';
@@ -35,8 +37,9 @@ export const NAMES = [LANDMARKS, PEAKS];
 const TOWNS = `${PREFIX}towns`;
 const MODELS = `${PREFIX}models`;
 const SKY = `${PREFIX}sky`;
+const DUSK = `${PREFIX}dusk`;
 
-const TOP = [FAR, NEAR, SHADE, BUILDINGS, MODELS, SKY, TOWNS, PEAKS, LANDMARKS];
+const TOP = [FAR, NEAR, SHADE, DUSK, BUILDINGS, MODELS, SKY, TOWNS, PEAKS, LANDMARKS];
 
 export interface Light {
   image: ImageBitmap;
@@ -73,6 +76,14 @@ const SKYLINE = 0.0002;
 
 // On the map, the light on the ground shows through the buildings.
 const SEE_THROUGH = 0.6;
+
+// How much brighter a wall in the sun is than one in the shade.
+const SUNSHINE = 0.35;
+const LOWEST_SUN = 6;
+const DEFAULT_LIGHT: LightSpecification = { anchor: 'viewport', position: [1.15, 210, 30], color: '#ffffff', intensity: 0.5 };
+
+// New light on the hills draws the whole ground again, so it moves in steps of a few degrees.
+const HILL_STEP = 4;
 
 const OSM_ATTRIBUTION =
   '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -188,9 +199,10 @@ const LAYERS: LayerSpecification[] = [
     type: 'hillshade',
     source: SHADE,
     paint: {
-      'hillshade-exaggeration': 0.25,
+      'hillshade-exaggeration-transition': { duration: 0 },
+      'hillshade-highlight-color-transition': { duration: 0 },
+      'hillshade-illumination-anchor': 'map',
       'hillshade-shadow-color': '#1f2430',
-      'hillshade-highlight-color': 'rgba(255, 255, 255, 0.5)',
       'hillshade-accent-color': '#1f2430'
     }
   },
@@ -263,6 +275,32 @@ export function showLight(map: MapLibre, shown: boolean): void {
   map.setPaintProperty(BUILDINGS, 'fill-extrusion-opacity', shown ? SEE_THROUGH : 1);
 }
 
+export function showSun(map: MapLibre, { bearing, altitude }: Sun, air: Air): void {
+  const direction = Math.round(bearing + 360) % 360;
+  map.setLight({
+    anchor: 'map',
+    position: [1.5, direction, 90 - Math.max(LOWEST_SUN, altitude)],
+    color: css(air.sun),
+    intensity: SUNSHINE
+  });
+  map.setSky({
+    'sky-color': css(air.sky),
+    'horizon-color': css(air.horizon),
+    'fog-color': css(air.fog),
+    'fog-ground-blend': 0.75,
+    'horizon-fog-blend': 0.6,
+    'sky-horizon-blend': 0.7,
+    'atmosphere-blend': 0
+  });
+  const step = direction - (direction % HILL_STEP);
+  if (map.getPaintProperty(SHADE, 'hillshade-illumination-direction') !== step) {
+    map.setPaintProperty(SHADE, 'hillshade-illumination-direction', step);
+    map.setPaintProperty(SHADE, 'hillshade-highlight-color', `${css(air.sun)}80`);
+    map.setPaintProperty(SHADE, 'hillshade-exaggeration', 0.25 + 0.2 * air.low);
+  }
+  dress(map, { night: air.night });
+}
+
 export function showNames(map: MapLibre, shown: boolean): void {
   [TOWNS, ...NAMES].forEach(id => map.setLayoutProperty(id, 'visibility', shown ? 'visible' : 'none'));
 }
@@ -307,6 +345,7 @@ export interface SceneryOptions {
 export function addScenery(
   { map, layer }: View,
   models: Models,
+  sky: Sky,
   { imagery, canRaise, isGlobe }: SceneryOptions
 ): () => void {
   const restoreBuildings = restyleBuildings(map);
@@ -331,7 +370,7 @@ export function addScenery(
     const here = lookAt(map.getCenter());
     if (here !== look) {
       look = here;
-      dress(map, look);
+      dress(map, { look });
       map.setPaintProperty(BUILDINGS, 'fill-extrusion-color', wallColour(look));
     }
   };
@@ -382,7 +421,8 @@ export function addScenery(
   map.addLayer(layer, lowest);
   LAYERS.forEach(layer => map.addLayer(layer, TOP.includes(layer.id) ? undefined : lowest));
   map.addLayer(models.layer, TOWNS);
-  map.addLayer(skyLayer(SKY), TOWNS);
+  map.addLayer(sky.layer, TOWNS);
+  map.addLayer(sky.ground, BUILDINGS);
   decorate();
   settle();
   const satellite = map.getSource(SATELLITE)!;
@@ -402,16 +442,6 @@ export function addScenery(
   };
   flatten();
   map.setTerrain({ source: GROUND, exaggeration: 1 });
-  map.setLight({ anchor: 'map', position: [1.5, 220, 44], color: '#fffaf2', intensity: 0.35 });
-  map.setSky({
-    'sky-color': '#6ea6dc',
-    'horizon-color': '#dfeaf3',
-    'fog-color': '#cbd9e6',
-    'fog-ground-blend': 0.75,
-    'horizon-fog-blend': 0.6,
-    'sky-horizon-blend': 0.7,
-    'atmosphere-blend': 0
-  });
   const listeners = [
     map.on('terrain', ground),
     map.on('styledata', settle),
@@ -427,13 +457,13 @@ export function addScenery(
       map.setTerrain(terrain && map.getSource(terrain.source) ? terrain : null);
     }
     bend(isGlobe());
-    dress(map);
-    [...LAYERS.map(({ id }) => id), layer.id, MODELS, SKY].forEach(id => map.removeLayer(id));
+    dress(map, { look: undefined });
+    [...LAYERS.map(({ id }) => id), layer.id, MODELS, SKY, DUSK].forEach(id => map.removeLayer(id));
     [GROUND, SHADE, NEAR, FAR, OSM, LANDMARKS, SATELLITE].forEach(id => map.removeSource(id));
     restoreBuildings();
     map.setGlyphs(before.glyphs);
     map.setSky(before.sky);
-    map.setLight(before.light);
+    map.setLight({ ...DEFAULT_LIGHT, ...before.light });
     tileZooms.forEach((tileZoom, source) => (source.calculateTileZoom = tileZoom));
   };
 }

@@ -67,6 +67,7 @@ const VERTEX_END = `
 const FRAGMENT = `
   uniform highp vec3 jupytour_glass;
   uniform highp vec3 jupytour_frame;
+  uniform highp float jupytour_night;
 
   float jupytour_random(vec2 at) {
     return fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453);
@@ -131,12 +132,16 @@ const FRAGMENT = `
     if (type < HALL) {
       wall = mix(wall, jupytour_frame * jupytour_light, frame * 0.75);
     }
-    return mix(wall, glass * jupytour_light, opening);
+    float awake = jupytour_random(id * 1.7 + seed * 37.0 + 5.0);
+    float lamp = mix(step(1.0 - 0.45 * jupytour_night, isShop ? 1.0 : awake), 0.7 * jupytour_night, far) * step(0.01, jupytour_night);
+    vec3 lit = mix(vec3(1.0, 0.7, 0.36), vec3(1.0, 0.88, 0.66), light);
+    return mix(wall, mix(glass * jupytour_light, lit, lamp * min(1.0, jupytour_night * 1.4)), opening);
   }`;
 
 interface Facades {
   programs: Set<WebGLProgram>;
   look?: Look;
+  night?: number;
 }
 
 const contexts = new WeakMap<WebGL2RenderingContext, Facades>();
@@ -165,13 +170,14 @@ function withWindows(vertex: string, fragment: string): [string, string] | undef
   ];
 }
 
-function paint(gl: WebGL2RenderingContext, program: WebGLProgram, look?: Look): void {
+function paint(gl: WebGL2RenderingContext, program: WebGLProgram, { look, night = 0 }: Facades): void {
   const before = gl.getParameter(gl.CURRENT_PROGRAM);
   const at = (name: string) => gl.getUniformLocation(program, `jupytour_${name}`);
   const colour = (name: string, value: string) =>
     gl.uniform3fv(at(name), new Color().setStyle(value, '').toArray());
   gl.useProgram(program);
   gl.uniform1f(at('on'), look ? 1 : 0);
+  gl.uniform1f(at('night'), night);
   if (look) {
     colour('roof', look.roof);
     colour('glass', look.glass);
@@ -204,7 +210,7 @@ function prepare(gl: WebGL2RenderingContext): Facades {
     link.call(gl, program);
     if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
       facades.programs.add(program);
-      paint(gl, program, facades.look);
+      paint(gl, program, facades);
     } else {
       console.warn('Buildings are drawn without windows.', gl.getProgramInfoLog(program), ...shaders.map(shader => gl.getShaderInfoLog(shader)));
       write(shaders, plain);
@@ -214,17 +220,17 @@ function prepare(gl: WebGL2RenderingContext): Facades {
   return facades;
 }
 
-export function dress(map: MapLibre, look?: Look): void {
+export function dress(map: MapLibre, change: Pick<Facades, 'look'> | Pick<Facades, 'night'>): void {
   const gl = map.getCanvas().getContext('webgl2');
   if (!gl) {
     return;
   }
   const facades = contexts.get(gl) ?? prepare(gl);
   contexts.set(gl, facades);
-  facades.look = look;
+  Object.assign(facades, change);
   facades.programs.forEach(program => {
     if (gl.isProgram(program)) {
-      paint(gl, program, look);
+      paint(gl, program, facades);
     } else {
       facades.programs.delete(program);
     }

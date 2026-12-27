@@ -6,6 +6,7 @@ import type { CameraOptions, Map as MapLibre } from 'maplibre-gl';
 import { BUILT_RANGE } from './buildings';
 import { Connection } from './connection';
 import { showCredits } from './credits';
+import { Daylight } from './daylight';
 import { edit } from './editor';
 import { Heights } from './heights';
 import { climbFor, highlightsAround, highlightsAt, type Climb, type Highlight, type Stop } from './highlights';
@@ -77,6 +78,7 @@ export class Jupytour {
   private readonly storageKey: string;
   readonly menus: Menus;
   private readonly heights: Heights;
+  private readonly daylight: Daylight;
   private readonly tray: Tray;
   private readonly controls = element('controls');
   private readonly message = new Message(this.controls);
@@ -201,6 +203,8 @@ export class Jupytour {
         }
       }
     });
+    this.daylight = new Daylight(this.heights.node, sun => (this.scene.sun = sun));
+    this.daylight.moveTo(start);
     this.tour = new Tour(bar, {
       opened: touring,
       visit: (stop, stops) => {
@@ -259,6 +263,7 @@ export class Jupytour {
     this.listeners.forEach(listener => listener.unsubscribe());
     this.model.sharedMetadataChanged.disconnect(this.showSaved, this);
     this.tour.dispose();
+    this.daylight.dispose();
     this.hideCredits();
     this.controls.remove();
     this.worker.terminate();
@@ -572,6 +577,7 @@ export class Jupytour {
     this.showPlace();
     this.tray.showHeight(footing.height + footing.roof);
     this.heights.show(footing, this.lift);
+    this.daylight.moveTo(this.place);
     this.stand();
     this.showPeople();
   }

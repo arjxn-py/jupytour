@@ -31,6 +31,7 @@
     "@lumino/widgets": "^2.7",
     "@mapbox/vector-tile": "^3.0.0",
     "@maplibre/vt-pbf": "^4.3.5",
+    "@photostructure/tz-lookup": "^11.8.0",
     "pbf": "^5.2.1",
     "three": "~0.187.0"
   },
