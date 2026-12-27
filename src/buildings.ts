@@ -1,7 +1,8 @@
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 
-import { TILE, TILE_TIMEOUT, Tiles, ZOOM, tileUrl, type Point } from './terrain';
+import { Downloads } from './downloads';
+import { TILE, Tiles, ZOOM, tileMiddle, tileUrl, type Point } from './terrain';
 
 export const OSM_URL = 'https://tiles.openfreemap.org/planet/latest/{z}/{x}/{y}.pbf';
 export const OSM_ZOOM = 14;
@@ -53,13 +54,8 @@ function fill(rings: Ring[], scale: number, paint: (cell: number) => void): void
   }
 }
 
-async function roofs(x: number, y: number): Promise<Float32Array> {
-  const url = tileUrl(OSM_URL, OSM_ZOOM, x, y);
-  const response = await fetch(url, { signal: AbortSignal.timeout(TILE_TIMEOUT) });
-  if (!response.ok) {
-    throw new Error(`Building tile ${x}/${y} failed with ${response.status}`);
-  }
-  const tile = new VectorTile(new PbfReader(await response.arrayBuffer()));
+function roofs(data: ArrayBuffer): Float32Array {
+  const tile = new VectorTile(new PbfReader(data));
   const heights = new Float32Array(TILE * TILE);
   const layer = tile.layers.building;
   for (let i = 0; i < (layer?.length ?? 0); i++) {
@@ -75,7 +71,10 @@ async function roofs(x: number, y: number): Promise<Float32Array> {
 }
 
 export class Buildings extends Tiles {
-  constructor() {
-    super(OSM_ZOOM, roofs);
+  constructor(here: () => Point) {
+    const downloads = new Downloads(here);
+    super(OSM_ZOOM, async (x, y) =>
+      roofs(await downloads.get(tileUrl(OSM_URL, OSM_ZOOM, x, y), tileMiddle(OSM_ZOOM, x, y)))
+    );
   }
 }

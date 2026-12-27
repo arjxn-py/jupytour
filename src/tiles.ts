@@ -3,31 +3,17 @@ import { fromVectorTileJs } from '@maplibre/vt-pbf';
 import { PbfReader } from 'pbf';
 import type { Map as MapLibre, RequestTransformFunction } from 'maplibre-gl';
 
-import { covers, OSM_ZOOM, type Ring } from './buildings';
+import { covers, OSM_URL, OSM_ZOOM, type Ring } from './buildings';
+import type { Downloads } from './downloads';
 import { MONUMENTS, monumentsLoaded, type Monument } from './monuments';
-import { metresPerPixel, project, TILE_TIMEOUT, unproject, WORLD, type Point } from './terrain';
+import { metresPerPixel, project, tileMiddle, tileUrl, unproject, WORLD, type Point } from './terrain';
 
 const TILE_PATH = /\/planet\/latest\/(\d+)\/(\d+)\/(\d+)\.pbf$/;
-const BUILDINGS_FROM = 13;
 const LAYERS = 3;
 const TRIES = 5;
 const PAUSE = 2000;
 const WIDEST = 99;
 const EDGE_WIDTH = 15;
-
-async function download(url: string): Promise<ArrayBuffer> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(TILE_TIMEOUT * attempt) });
-      return await response.arrayBuffer();
-    } catch (error) {
-      if (attempt === TRIES) {
-        throw error;
-      }
-      await new Promise(resolve => setTimeout(resolve, PAUSE));
-    }
-  }
-}
 
 function footprint(monument: Monument, z: number, x: number, y: number, extent: number): Ring {
   const centre = project(monument);
@@ -153,29 +139,73 @@ function restyle(data: ArrayBuffer, z: number, x: number, y: number): BlobPart[]
   return layers;
 }
 
-export function restyleBuildings(map: MapLibre): () => void {
+interface File {
+  edited: Promise<string>;
+  stop: AbortController;
+  wanted: number;
+  isReady?: boolean;
+}
+
+export function restyleBuildings(map: MapLibre, source: string, downloads: Downloads): () => void {
   const before = map.getTransformRequest();
-  const urls = new Map<string, Promise<string>>();
-  const edit = async (url: string, z: number, x: number, y: number) => {
-    const [data] = await Promise.all([download(url), monumentsLoaded]);
+  const files = new Map<string, File>();
+  const download = async (url: string, spot: Point, stop: AbortSignal) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await downloads.get(url, spot, stop);
+      } catch (error) {
+        if (attempt === TRIES || stop.aborted) {
+          throw error;
+        }
+        await new Promise(resolve => setTimeout(resolve, PAUSE));
+      }
+    }
+  };
+  const edit = async (url: string, stop: AbortSignal, z: number, x: number, y: number) => {
+    const [data] = await Promise.all([download(url, tileMiddle(z, x, y), stop), monumentsLoaded]);
+    stop.throwIfAborted();
     return URL.createObjectURL(new Blob(restyle(data, z, x, y)));
+  };
+  const open = (url: string, z: number, x: number, y: number) => {
+    const stop = new AbortController();
+    const file: File = { edited: edit(url, stop.signal, z, x, y), stop, wanted: 0 };
+    file.edited.then(() => (file.isReady = true), () => stop.signal.aborted || files.delete(url));
+    files.set(url, file);
+    return file;
   };
   const transform: RequestTransformFunction = (url, type) => {
     const [z, x, y] = TILE_PATH.exec(url)?.slice(1).map(Number) ?? [];
-    if (!(z >= BUILDINGS_FROM && z <= OSM_ZOOM)) {
+    if (!(z <= OSM_ZOOM)) {
       return before?.(url, type);
     }
-    let edited = urls.get(url);
-    if (!edited) {
-      edited = edit(url, z, x, y);
-      edited.catch(() => urls.delete(url));
-      urls.set(url, edited);
-    }
-    return edited.then(url => ({ url }));
+    const file = files.get(url) ?? open(url, z, x, y);
+    file.wanted++;
+    return file.edited.then(
+      url => ({ url }),
+      error => {
+        if (file.stop.signal.aborted) {
+          return { url };
+        }
+        throw error;
+      }
+    );
   };
+  const leaving = map.on('sourcedataabort', ({ sourceId, coord }) => {
+    if (sourceId !== source) {
+      return;
+    }
+    const { z, x, y } = coord.canonical;
+    const url = tileUrl(OSM_URL, z, x, y);
+    const file = files.get(url);
+    if (file && !file.isReady && --file.wanted === 0) {
+      files.delete(url);
+      file.stop.abort();
+    }
+  });
   map.setTransformRequest(transform);
   return () => {
+    leaving.unsubscribe();
     map.setTransformRequest(before);
-    urls.forEach(url => url.then(URL.revokeObjectURL).catch(() => {}));
+    files.forEach(({ edited }) => edited.then(URL.revokeObjectURL).catch(() => {}));
   };
 }
