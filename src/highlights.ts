@@ -51,10 +51,14 @@ export function climbFor(stop: Stop): Climb | undefined {
     : undefined;
 }
 
+export function nameOf(title: string): string {
+  return title.replace(/( \(.*\)|, .*)$/, '');
+}
+
 async function load(x: number, y: number): Promise<Highlight[]> {
   const { default: rows } = await import(`../highlights/${x}-${y}.json`);
   return (rows as Row[]).map(([title, kind, lng, lat, fame]) => ({
-    name: title.replace(/( \(.*\)|, .*)$/, ''),
+    name: nameOf(title),
     title,
     kind,
     lng,

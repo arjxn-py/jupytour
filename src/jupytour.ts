@@ -291,7 +291,8 @@ export class Jupytour {
       return { zoom: RESUME_ZOOM, ...JSON.parse(saved) };
     }
     const [first] = this.saved();
-    if (resume && first && groundDistance({ lng, lat }, first) > RANGE) {
+    const metres = first && groundDistance({ lng, lat }, first);
+    if (resume && first && (metres > RANGE || metres < 1)) {
       return { ...first, zoom: RESUME_ZOOM, climb: climbFor(first) };
     }
     return zoom < WORLD_ZOOM ? PARIS
