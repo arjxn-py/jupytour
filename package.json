@@ -1,6 +1,6 @@
 {
   "name": "jupytour",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Tour famous places in 3D in JupyterGIS, and meet the people you can see across the terrain",
   "keywords": ["jupyter", "jupyterlab", "jupyterlab-extension", "jupytergis"],
   "license": "BSD-3-Clause",
