@@ -23,6 +23,7 @@ import type { Jupytour } from './jupytour';
 import { KEY, PARIS, isTour } from './places';
 import { PLAN, findStops, type Plan } from './planner';
 import type { Imagery } from './scenery';
+import { skill } from './skill';
 
 const PLUGIN = 'jupytour:plugin';
 const TOGGLE = 'jupytour:toggle';
@@ -338,4 +339,4 @@ const plugin: JupyterFrontEndPlugin<void> = {
   }
 };
 
-export default plugin;
+export default [plugin, skill];
