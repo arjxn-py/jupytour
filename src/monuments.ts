@@ -5,6 +5,8 @@ export interface Monument extends Place {
   footprint: [number, number][];
   height: number;
   model: string;
+  view?: [number, number];
+  followsLand?: boolean;
 }
 
 export const MODELS = 'https://arjxn-py.github.io/jupytour-models/';

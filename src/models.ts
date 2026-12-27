@@ -144,6 +144,9 @@ export class Models {
   // The height map often includes the building itself, so its middle can be higher than the ground around it.
   private groundUnder(monument: Monument): number {
     const heightAt = (place: Place) => this.map.queryTerrainElevation(place) ?? 0;
+    if (monument.followsLand) {
+      return heightAt(monument);
+    }
     const every = Math.ceil(monument.footprint.length / 8);
     const edges = monument.footprint
       .filter((_, i) => i % every === 0)

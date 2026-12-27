@@ -225,6 +225,11 @@ async function frontOf(place: Place, patience: number): Promise<Standpoint | und
     return undefined;
   }
   const towards = { ...centre, ground: await terrain.height(centre), roof: height / 2, lift: 0 };
+  if (monument?.view) {
+    const [lng, lat] = monument.view;
+    front = { lng, lat };
+    return { place: front, bearing: bearingTo(front, centre), towards };
+  }
   const width = monument
     ? Math.max(...monument.footprint.map(corner => Math.hypot(...corner)))
     : close ? widthOf(centre, close) : UNKNOWN.width;
