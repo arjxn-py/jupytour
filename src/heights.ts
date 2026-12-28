@@ -1,13 +1,12 @@
 import type { Footing } from './light.worker';
 import { element } from './pin';
-import { EYE, MAX_LIFT } from './terrain';
+import { EYE, MAX_LIFT, MIN_LIFT } from './terrain';
 
 export interface HeightEvents {
   climb(climb: 'street' | 'roof'): void;
   raise(lift: number, moving: boolean): void;
 }
 
-const LOWEST = 30;
 const TEMPLATE = `
   <label class="jp-Jupytour-raise" title="Height above the ground">
     <input type="range" min="0" max="1" step="0.01" value="0.3" /><output></output>
@@ -40,9 +39,8 @@ export class Heights {
     this.node.hidden = true;
     this.slider = this.node.querySelector('input')!;
     const raise = (moving: boolean) => {
-      const lift = Math.round((LOWEST * (MAX_LIFT / LOWEST) ** this.slider.valueAsNumber) / 10) * 10;
-      this.node.querySelector('output')!.textContent = this.slider.ariaValueText = `${lift.toLocaleString('en')} m`;
-      events.raise(lift, moving);
+      this.write(this.lift);
+      events.raise(this.lift, moving);
     };
     this.slider.oninput = () => raise(true);
     this.slider.onchange = () => raise(false);
@@ -63,8 +61,21 @@ export class Heights {
   show({ roof, hasRoof }: Footing, lift: number): void {
     this.node.hidden = false;
     this.mark(lift > EYE ? 'drone' : roof > 0 ? 'roof' : 'street');
+    if (lift > EYE && lift !== this.lift) {
+      this.slider.valueAsNumber = Math.log(lift / MIN_LIFT) / Math.log(MAX_LIFT / MIN_LIFT);
+      this.write(lift);
+    }
     this.find('roof').hidden = !hasRoof;
     this.find('street').querySelector('span')!.textContent = hasRoof ? 'Street' : 'Ground';
+  }
+
+  private get lift(): number {
+    return Math.round((MIN_LIFT * (MAX_LIFT / MIN_LIFT) ** this.slider.valueAsNumber) / 10) * 10;
+  }
+
+  private write(lift: number): void {
+    const text = `${Math.round(lift).toLocaleString('en')} m`;
+    this.node.querySelector('output')!.textContent = this.slider.ariaValueText = text;
   }
 
   private mark(current: string): void {
