@@ -3,6 +3,7 @@ import type { LngLat, Map as MapLibre, MapGeoJSONFeature, MapMouseEvent } from '
 import type { Note, Person } from './protocol';
 import {
   EYE,
+  MIN_LIFT,
   ZOOM,
   bearing as bearingTo,
   groundDistance,
@@ -120,7 +121,7 @@ export class Scene {
   private height = 0;
   private roof = 0;
   private roofBelow = 0;
-  private lift = EYE;
+  lift = EYE;
   private looking = false;
   private shading = false;
   private before = OVERVIEW;
@@ -237,9 +238,12 @@ export class Scene {
       return;
     }
     const isHere = groundDistance(this.place, place) < 1 && this.roof === roof && this.bearing === bearing;
-    this.place = place;
-    this.height = height;
-    this.roof = this.roofBelow = roof;
+    if (this.lit && groundDistance(this.place, place) < 1) {
+      this.move(place, height, roof);
+    } else {
+      Object.assign(this, { place, height, roof });
+    }
+    this.roofBelow = roof;
     this.moveMe();
     if (this.looking && !(isHere && this.flying === this.flight)) {
       this.turn(bearing, this.heading.pitch);
@@ -509,6 +513,14 @@ export class Scene {
     return inset;
   }
 
+  private move(place: Place, height: number, roof: number): void {
+    const { altitude } = this.eye();
+    Object.assign(this, { place, height, roof });
+    if (this.lift > EYE) {
+      this.lift = Math.max(MIN_LIFT, this.lift + altitude - this.eye().altitude);
+    }
+  }
+
   private moveMe(): void {
     this.people.me.moveTo({ ...this.place, roof: this.roof, lift: this.lift });
     this.inset?.moveTo(this.place);
@@ -741,9 +753,9 @@ export class Scene {
         east += speed * Math.sin(side) * change;
         north += speed * Math.cos(side) * change;
       }
-      this.place = moved(moved(this.place, 90, east * seconds), 0, north * seconds);
-      this.height = this.map.queryTerrainElevation(this.place) ?? this.height;
-      this.roof += (this.roofBelow - this.roof) * Math.min(1, CLIMB * seconds);
+      const place = moved(moved(this.place, 90, east * seconds), 0, north * seconds);
+      const roof = this.roof + (this.roofBelow - this.roof) * Math.min(1, CLIMB * seconds);
+      this.move(place, this.map.queryTerrainElevation(place) ?? this.height, roof);
       this.moveMe();
       this.aim();
       this.events.drag(this.place);

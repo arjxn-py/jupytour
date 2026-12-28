@@ -16,6 +16,7 @@ export const TILE_TIMEOUT = 20_000;
 export const RANGE = 30_000;
 const LOWEST_LAND = -500;
 export const EYE = 10;
+export const MIN_LIFT = 30;
 export const MAX_LIFT = 3000;
 export const MAX_LATITUDE = 72;
 export const TILE_URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';

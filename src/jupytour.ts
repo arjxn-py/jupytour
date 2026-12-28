@@ -105,7 +105,6 @@ export class Jupytour {
   private lookNext = false;
   private facing?: number;
   private settling = 0;
-  private lift = EYE;
   private working = false;
   private posted = 0;
   private slow = 0;
@@ -148,7 +147,6 @@ export class Jupytour {
     this.heights = new Heights(bar, {
       climb: climb => void this.standAt({ ...this.going, lift: EYE }, this.placeName, climb),
       raise: (lift, moving) => {
-        this.lift = lift;
         this.scene.raise(lift, moving);
         this.light({ place: this.place, name: this.placeName, cell: moving ? MOVING : SHARP });
       }
@@ -327,8 +325,7 @@ export class Jupytour {
     this.arriving = true;
     this.facing = place.bearing;
     this.going = place;
-    this.lift = place.lift ?? EYE;
-    this.scene.raise(this.lift, false);
+    this.scene.raise(place.lift ?? EYE, false);
     this.tray.hideHeight();
     const name = known ?? (await highlightsAt(place))[0]?.name ?? null;
     if (this.going !== place) {
@@ -346,8 +343,8 @@ export class Jupytour {
   }
 
   private share(): void {
-    const { bearing, pitch } = this.scene;
-    Clipboard.copyToSystem(linkTo({ ...this.place, lift: this.lift, bearing, pitch, hour: this.daylight.hour }));
+    const { bearing, lift, pitch } = this.scene;
+    Clipboard.copyToSystem(linkTo({ ...this.place, lift, bearing, pitch, hour: this.daylight.hour }));
     this.message.show('Link copied. It opens this view in the online demo.');
   }
 
@@ -485,7 +482,7 @@ export class Jupytour {
       !isKnown || (seen && !this.hasBuildings) ? []
       : seen ? [`Yes, ${away(metres)} away.`, `Trees${metres > BUILT_RANGE ? ' and far buildings' : ''} are not counted.`]
       : ['No.', 'Land or buildings are in the way.'];
-    const height = this.lift > EYE ? `${this.lift} m above ` : '';
+    const height = this.scene.lift > EYE ? `${Math.round(this.scene.lift)} m above ` : '';
     this.tour.answer(`Can you see it from ${height}${this.placeName ?? 'where you stand'}?`, ...answer);
   }
 
@@ -584,7 +581,7 @@ export class Jupytour {
       const { name: _, ...asked } = this.asked;
       this.answering = this.asked;
       const id = ++this.posted;
-      const { lift, scene: { bearing } } = this;
+      const { bearing, lift } = this.scene;
       this.worker.postMessage({ id, ...asked, lift, bearing, targets } satisfies LightRequest);
       this.asked = null;
     }
@@ -604,7 +601,7 @@ export class Jupytour {
     this.placeName = this.answering.name;
     this.showPlace();
     this.tray.showHeight(footing.height + footing.roof);
-    this.heights.show(footing, this.lift);
+    this.heights.show(footing, this.scene.lift);
     this.daylight.moveTo(this.tour.stop ?? this.place);
     this.stand();
     this.showPeople();
@@ -662,10 +659,10 @@ export class Jupytour {
   }
 
   private stand(): void {
-    const { place: { lng, lat }, lift } = this;
+    const { place: { lng, lat }, scene: { bearing, lift } } = this;
     const standing: Standing = { lng, lat, name: this.placeName, bearing: this.facing };
     localStorage.setItem(this.storageKey, JSON.stringify(standing));
-    this.connection.send({ type: 'stand', lng, lat, bearing: this.scene.bearing, lift });
+    this.connection.send({ type: 'stand', lng, lat, bearing, lift });
   }
 
   private send(type: 'say' | 'leave', text: string): boolean {
