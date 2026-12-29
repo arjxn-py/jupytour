@@ -175,6 +175,8 @@ export class Jupytour {
     this.scene = new Scene(map, start, imagery, {
       canStand: () => model.currentMode === 'panning',
       isGlobe: () => model.getUIState().mapView === 'globe',
+      isTouring: () => this.tour.isOpen,
+      step: by => this.step(by),
       stand: (target, name = null, climb) => {
         this.tour.pause();
         void this.standAt(target, name, climb);
@@ -409,6 +411,19 @@ export class Jupytour {
       this.tour.open(this.saved, index);
     } else {
       this.tour.open(() => [saved[index] ?? stop]);
+    }
+  }
+
+  private step(by: number): void {
+    const { stop, stops } = this.tour;
+    if (stops.length > 1) {
+      this.tour.move(by);
+      return;
+    }
+    const index = this.highlights.findIndex(highlight => isSame(highlight, stop!));
+    const next = this.highlights[index + by];
+    if (next) {
+      this.visit(next, false);
     }
   }
 

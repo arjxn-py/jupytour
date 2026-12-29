@@ -88,8 +88,16 @@ export class Tour {
     const index = this.stops.findIndex(other => isSame(other, stop));
     if (index >= 0) {
       this.step(index - this.index);
+      this.card.focus();
     }
     return index >= 0;
+  }
+
+  move(by: number): void {
+    const index = this.index + by;
+    if (index >= 0 && index <= this.stops.length) {
+      this.step(by);
+    }
   }
 
   pause(): void {
