@@ -38,7 +38,7 @@ const star = (fill: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="1
 </svg>`;
 const TEMPLATE = `
   <div class="jp-Jupytour-where">
-    <p class="jp-Jupytour-welcome">Stand anywhere on Earth and see what you would see.</p>
+    <p class="jp-Jupytour-welcome">Step into the map.</p>
     <h2 class="jp-Jupytour-place">Loading…</h2>
     <p class="jp-Jupytour-height"></p>
     <p class="jp-Jupytour-hint">Drag to look around.</p>

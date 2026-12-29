@@ -1,6 +1,6 @@
 <p align="center"><img src="https://raw.githubusercontent.com/arjxn-py/jupytour/main/docs/logo.svg" width="112" alt="Jupytour logo"></p>
 <h1 align="center">Jupytour</h1>
-<p align="center"><b>Stand anywhere on Earth and see what you would see.</b></p>
+<p align="center"><b>Step into the map.</b> Stand anywhere on Earth and look around.</p>
 <p align="center">A free, open source extension for <a href="https://jupyter.org">JupyterLab</a> and <a href="https://github.com/geojupyter/jupytergis">JupyterGIS</a>.</p>
 <p align="center"><b><a href="https://arjxn-py.github.io/jupytour/lab/index.html?path=agra.jGIS">Try it in your browser</a></b>, nothing to install.</p>
 
