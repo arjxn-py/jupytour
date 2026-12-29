@@ -116,7 +116,11 @@ export class Models {
   // Hides the monument you go to until you arrive. Everything else stays where it is.
   goTo(stop: Stop): () => void {
     const monument = monumentOf(stop);
-    if (!monument || this.style === 'none') {
+    if (!monument) {
+      return () => {};
+    }
+    void this.load(monument);
+    if (this.style === 'none') {
       return () => {};
     }
     const entrance = { hasArrived: false };

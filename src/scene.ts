@@ -24,11 +24,11 @@ import { People } from './people';
 import { Pin, element, sync } from './pin';
 import {
   BUILDINGS,
-  GROUND,
   LANDMARKS,
   NAMES,
   PEAKS,
   addScenery,
+  preload,
   shine,
   showHighlights,
   showLight,
@@ -49,7 +49,8 @@ const STANDSTILL = 1;
 const SPIN = { fades: 220, slowest: 0.003, held: 60 };
 const CAMERA_LIFT = 4;
 const FLIGHT = 2400;
-const LONGEST_FLIGHT = 60_000;
+const SHORTEST_FLIGHT = 1500;
+const LONGEST_FLIGHT = 4000;
 const ORBIT = { degrees: 70, duration: 24_000 };
 const CLIMB = 6;
 const LEVEL = 88;
@@ -65,6 +66,12 @@ const BESIDE_HORIZON = 90.01;
 
 export function isStill(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// The farther, the higher the map flies. So the time only has to grow a little.
+function flightTime(from: Place, to: Place): number {
+  const time = SHORTEST_FLIGHT + 600 * Math.log10(groundDistance(from, to) / 500);
+  return Math.min(LONGEST_FLIGHT, Math.max(SHORTEST_FLIGHT, time));
 }
 
 interface Camera {
@@ -106,6 +113,7 @@ export class Scene {
   private readonly map: MapLibre;
   private readonly view: View;
   private readonly models: Models;
+  private readonly imagery: Imagery;
   private readonly sky = new Sky();
   private readonly people: People;
   private readonly notes = new Map<string, Pin>();
@@ -129,6 +137,7 @@ export class Scene {
   private dragging = false;
   private flight = 0;
   private flying = 0;
+  private landing?: { place: Place; finestPhotos: number };
   private inset?: Inset;
   private horizon?: Horizon;
   private seen: Seen[] = [];
@@ -139,18 +148,20 @@ export class Scene {
   constructor(map: MapLibre, place: Place, imagery: Imagery, events: SceneEvents) {
     this.map = map;
     this.place = place;
+    this.imagery = imagery;
     this.events = events;
     this.maxPitch = map.getMaxPitch();
     this.fieldOfView = map.getVerticalFieldOfView();
     this.heading = { bearing: map.getBearing(), pitch: LEVEL };
     this.view = new View(map);
-    const downloads = new Downloads(() => project(map.getCenter()));
+    const downloads = new Downloads(() => project(this.landing?.place ?? map.getCenter()));
     this.models = new Models(map, downloads);
     this.removeScenery = addScenery(this.view, this.models, this.sky, {
       imagery,
       downloads,
       canRaise: events.canStand,
-      isGlobe: events.isGlobe
+      isGlobe: events.isGlobe,
+      finestPhotos: () => this.landing?.finestPhotos ?? Infinity
     });
     showLight(map, false);
     this.people = new People(this.view, place, this.heading.bearing, this.isBehind);
@@ -424,14 +435,20 @@ export class Scene {
     });
   }
 
-  travel(place: Place & { bearing?: number }, zoom = OVERVIEW.zoom): void {
+  travel(place: Place & { bearing?: number }, zoom = OVERVIEW.zoom, flies = false): void {
     if (this.looking) {
       this.setLooking(false);
     }
     this.flight++;
     this.map.setCenterClampedToGround(true);
     const { bearing = this.map.getBearing() } = place;
-    this.map.jumpTo({ center: place, zoom, bearing, pitch: OVERVIEW.pitch });
+    const camera = { center: place, zoom, bearing, pitch: OVERVIEW.pitch };
+    if (flies && !isStill()) {
+      this.flyOver(camera);
+    } else {
+      this.map.jumpTo(camera);
+      this.map.once('idle', () => preload(this.map, this.imagery, place, zoom));
+    }
     this.turn(bearing, LEVEL);
   }
 
@@ -459,21 +476,8 @@ export class Scene {
     if (isStill()) {
       map.jumpTo(camera);
       arrive();
-    } else if (groundDistance(map.getCenter(), stop) > LONGEST_FLIGHT) {
-      map.jumpTo(camera);
-      const loading = map.on('sourcedata', ({ sourceId }) => {
-        if (sourceId === GROUND && map.isSourceLoaded(GROUND)) {
-          arrive();
-        }
-      });
-      map.once('idle', () => {
-        loading.unsubscribe();
-        arrive();
-        orbit();
-      });
     } else {
-      map.flyTo({ ...camera, duration: FLIGHT });
-      setTimeout(arrive, FLIGHT - ENTRANCE_TIME);
+      setTimeout(arrive, this.flyOver(camera) - ENTRANCE_TIME);
       const resized = map.on('resize', () => {
         if (flight === this.flight) {
           this.visit(stop);
@@ -484,6 +488,15 @@ export class Scene {
         map.once('idle', orbit);
       });
     }
+  }
+
+  private flyOver(camera: { center: Place; zoom: number; pitch: number; bearing: number }): number {
+    const { map } = this;
+    const duration = flightTime(map.getCenter(), camera.center);
+    map.flyTo({ ...camera, duration, easing: t => (1 - Math.cos(Math.PI * t)) / 2 });
+    this.landing = { place: camera.center, finestPhotos: preload(map, this.imagery, camera.center, camera.zoom) };
+    map.once('moveend', () => (this.landing = undefined));
+    return duration;
   }
 
   private shade(): void {
