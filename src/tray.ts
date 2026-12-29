@@ -85,6 +85,7 @@ export class Tray {
       this.list();
     };
     this.find('add').onclick = () => events.editPlace();
+    this.find('stops').onwheel = ({ deltaY }) => this.find('stops').scrollBy(deltaY, 0);
     this.find('stops').ondragover = event => {
       const over = (event.target as Element).closest('li');
       if (this.dragged && over) {
@@ -190,7 +191,7 @@ export class Tray {
 
   private list(): void {
     const { isMine, highlights } = this;
-    const stops = this.touring.length > 1 ? this.touring : isMine ? this.mine : this.listed;
+    const stops = this.touring.length > 1 ? this.touring : isMine ? this.mine : highlights;
     const articles = read(stops.map(({ title }) => title));
     this.find('around').ariaPressed = `${!isMine}`;
     this.find('mine').ariaPressed = `${isMine}`;
