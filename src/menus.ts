@@ -58,6 +58,8 @@ const TEMPLATE = `
     <p><b>Arrows</b>: move</p>
     <p><b>Shift</b> and <b>arrows</b>: turn and tilt</p>
     <p><b>+</b> and <b>-</b>: zoom</p>
+    <h3>When you visit a place</h3>
+    <p><b>Left</b> and <b>right</b>: previous and next place</p>
   </section>
   <button type="button" class="jp-Jupytour-github" title="Star Jupytour on GitHub">${GITHUB}<span>GitHub</span></button>
   <button type="button" class="jp-Jupytour-jupyter">${jupyterFaviconIcon.svgstr}<span>Hide Jupyter</span></button>

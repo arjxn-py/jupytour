@@ -100,6 +100,8 @@ function metresPerPixelAt(lat: number, zoom: number): number {
 export interface SceneEvents {
   canStand(): boolean;
   isGlobe(): boolean;
+  isTouring(): boolean;
+  step(by: number): void;
   stand(place: Spot, name?: string | null, climb?: Climb): void;
   open(place: Place, name: string): void;
   drag(place: Place): void;
@@ -223,6 +225,7 @@ export class Scene {
     this.turnWithCone();
     this.lookWithPointer();
     this.walkWithKeys();
+    this.stepWithKeys();
   }
 
   dispose(): void {
@@ -756,6 +759,24 @@ export class Scene {
     canvas.addEventListener('pointermove', look, { signal: this.disposed.signal });
     canvas.addEventListener('pointerup', letGo, { signal: this.disposed.signal });
     canvas.addEventListener('wheel', zoom, { signal: this.disposed.signal, passive: false });
+  }
+
+  private stepWithKeys(): void {
+    const container = this.map.getContainer();
+    const press = (event: KeyboardEvent) => {
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      const isTaken = event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || container.querySelector(':popover-open');
+      if (!by || isTaken || this.looking || !this.events.isTouring()) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) {
+        this.events.step(by);
+      }
+    };
+    // The map moves with the same keys, so this has to come first.
+    container.addEventListener('keydown', press, { signal: this.disposed.signal, capture: true });
   }
 
   private walkWithKeys(): void {
