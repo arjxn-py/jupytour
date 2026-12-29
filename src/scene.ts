@@ -19,11 +19,12 @@ import { zoomFor, type Climb, type Stop } from './highlights';
 import { Horizon, type Seen } from './horizon';
 import { Inset } from './inset';
 import type { Footing, LightResult } from './light.worker';
-import { Models } from './models';
+import { ENTRANCE_TIME, Models, type Entrance } from './models';
 import { People } from './people';
 import { Pin, element, sync } from './pin';
 import {
   BUILDINGS,
+  GROUND,
   LANDMARKS,
   NAMES,
   PEAKS,
@@ -368,6 +369,10 @@ export class Scene {
     this.shade();
   }
 
+  set entrance(entrance: Entrance) {
+    this.models.entrance = entrance;
+  }
+
   set satellite(shown: boolean) {
     showSatellite(this.map, shown);
   }
@@ -436,6 +441,7 @@ export class Scene {
       this.setLooking(false);
     }
     const flight = ++this.flight;
+    const arrive = this.models.goTo(stop);
     map.setCenterClampedToGround(true);
     const camera = {
       center: stop,
@@ -452,11 +458,22 @@ export class Scene {
     };
     if (isStill()) {
       map.jumpTo(camera);
+      arrive();
     } else if (groundDistance(map.getCenter(), stop) > LONGEST_FLIGHT) {
       map.jumpTo(camera);
-      map.once('idle', orbit);
+      const loading = map.on('sourcedata', ({ sourceId }) => {
+        if (sourceId === GROUND && map.isSourceLoaded(GROUND)) {
+          arrive();
+        }
+      });
+      map.once('idle', () => {
+        loading.unsubscribe();
+        arrive();
+        orbit();
+      });
     } else {
       map.flyTo({ ...camera, duration: FLIGHT });
+      setTimeout(arrive, FLIGHT - ENTRANCE_TIME);
       const resized = map.on('resize', () => {
         if (flight === this.flight) {
           this.visit(stop);

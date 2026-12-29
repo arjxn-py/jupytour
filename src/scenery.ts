@@ -21,7 +21,7 @@ import { restyleBuildings } from './tiles';
 import type { View } from './view';
 
 const PREFIX = 'jupytour-';
-const GROUND = `${PREFIX}ground`;
+export const GROUND = `${PREFIX}ground`;
 const SHADE = `${PREFIX}shade`;
 const OSM = `${PREFIX}osm`;
 const NEAR = `${PREFIX}near`;

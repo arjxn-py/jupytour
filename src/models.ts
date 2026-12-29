@@ -17,7 +17,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 import type { Downloads } from './downloads';
-import { MONUMENTS, monumentsLoaded, type Monument } from './monuments';
+import type { Stop } from './highlights';
+import { MONUMENTS, monumentOf, monumentsLoaded, type Monument } from './monuments';
 import { towards, type Air, type Sun } from './sun';
 import { EARTH_RADIUS, groundDistance, moved, project, WORLD, type Place } from './terrain';
 
@@ -27,6 +28,18 @@ const HIDDEN = 0.35;
 const CUTOUT = 0.3;
 const RETRY = 10_000;
 const LOWEST_SUN = 0.1;
+export const ENTRANCE_TIME = 1000;
+
+const overshoot = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+const bounce = (t: number) => Math.abs(Math.cos(1.5 * Math.PI * t)) * (1 - t) ** 3;
+
+export const ENTRANCES = {
+  none: { label: 'Always there', at: () => ({ wide: 1, tall: 1, lift: 0 }) },
+  rise: { label: 'Rise from the ground', at: (t: number) => ({ wide: 1, tall: overshoot(t), lift: 0 }) },
+  drop: { label: 'Drop from the sky', at: (t: number) => ({ wide: 1, tall: 1, lift: 3 * bounce(t) }) },
+  pop: { label: 'Pop up', at: (t: number) => ({ wide: overshoot(t), tall: overshoot(t), lift: 0 }) }
+};
+export type Entrance = keyof typeof ENTRANCES;
 
 interface Model {
   scene: Scene;
@@ -84,12 +97,34 @@ export class Models {
   private readonly asked = new Set<Monument>();
   private renderer: WebGLRenderer;
   private hidden = new Set<string>();
+  private style: Entrance = 'none';
+  private readonly entering = new Map<Monument, { hasArrived: boolean; began?: number }>();
   private sun: Sun;
   private air: Air;
 
   constructor(map: MapLibre, downloads: Downloads) {
     this.map = map;
     this.downloads = downloads;
+  }
+
+  set entrance(entrance: Entrance) {
+    this.style = entrance;
+    this.near().forEach(monument => this.entering.set(monument, { hasArrived: true }));
+    this.map.triggerRepaint();
+  }
+
+  // Hides the monument you go to until you arrive. Everything else stays where it is.
+  goTo(stop: Stop): () => void {
+    const monument = monumentOf(stop);
+    if (!monument || this.style === 'none') {
+      return () => {};
+    }
+    const entrance = { hasArrived: false };
+    this.entering.set(monument, entrance);
+    return () => {
+      entrance.hasArrived = true;
+      this.map.triggerRepaint();
+    };
   }
 
   shade(hidden: string[]): void {
@@ -169,13 +204,31 @@ export class Models {
       const across = 1 / (2 * Math.PI * EARTH_RADIUS * Math.cos((monument.lat * Math.PI) / 180));
       const up = 1 / (2 * Math.PI * EARTH_RADIUS * Math.cos((lat * Math.PI) / 180));
       const ground = this.groundUnder(monument);
-      model.onScreen.set(
-        across, 0, 0, x / WORLD,
-        0, 0, across, y / WORLD,
-        0, up, 0, ground * up,
-        0, 0, 0, 1
-      );
-      model.onScreen.premultiply(new Matrix4().fromArray(flat));
+      const put = (wide: number, tall: number, lift: number) =>
+        model.onScreen
+          .set(
+            across * wide, 0, 0, x / WORLD,
+            0, 0, across * wide, y / WORLD,
+            0, up * tall, 0, (ground + lift * monument.height) * up,
+            0, 0, 0, 1
+          )
+          .premultiply(new Matrix4().fromArray(flat));
+      put(1, 1, 0);
+      const entrance = this.entering.get(monument);
+      if (entrance) {
+        if (!entrance.hasArrived) {
+          continue;
+        }
+        const now = performance.now();
+        entrance.began ??= now;
+        const progress = Math.min(1, (now - entrance.began) / ENTRANCE_TIME);
+        const { wide, tall, lift } = ENTRANCES[this.style].at(progress);
+        put(wide, tall, lift);
+        if (progress === 1) {
+          this.entering.delete(monument);
+        }
+        this.map.triggerRepaint();
+      }
       this.camera.projectionMatrix.copy(model.onScreen);
       this.renderer.resetState();
       this.renderer.render(model.scene, this.camera);

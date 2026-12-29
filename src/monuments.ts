@@ -1,4 +1,5 @@
-import { groundDistance, type Place } from './terrain';
+import { covers } from './buildings';
+import { groundDistance, moved, project, type Place } from './terrain';
 
 export interface Monument extends Place {
   name: string;
@@ -31,4 +32,21 @@ export const monumentsLoaded = load();
 
 export function monumentAt(place: Place): Monument | undefined {
   return MONUMENTS.find(monument => groundDistance(monument, place) < 70);
+}
+
+function isOn(monument: Monument, place: Place): boolean {
+  const outline = monument.footprint.map(([east, north]) => project(moved(moved(monument, 90, east), 0, north)));
+  const { x, y } = project(place);
+  return covers([outline], x, y);
+}
+
+// The monument that a stop is about: the one with its name, or else the one it stands on.
+export function monumentOf(stop: Place & { name: string }): Monument | undefined {
+  const near = MONUMENTS.filter(monument => groundDistance(monument, stop) < 1000).sort(
+    (a, b) => groundDistance(a, stop) - groundDistance(b, stop)
+  );
+  const [named] = near
+    .filter(({ name }) => stop.name.toLowerCase().includes(name.toLowerCase()))
+    .sort((a, b) => b.name.length - a.name.length);
+  return named ?? near.find(monument => isOn(monument, stop));
 }
