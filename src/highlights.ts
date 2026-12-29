@@ -1,5 +1,6 @@
-import { monumentAt } from './monuments';
-import { groundDistance, type Place } from './terrain';
+import { monumentAt, monumentOf } from './monuments';
+import { PARIS } from './places';
+import { ZOOM as DETAIL, groundDistance, metresPerPixel, type Place } from './terrain';
 
 export interface Stop extends Place {
   name: string;
@@ -22,6 +23,8 @@ type Row = [title: string, kind: string, lng: number, lat: number, fame: number]
 const ZOOM = 5;
 const TILES = 2 ** ZOOM;
 const CLOSE = 16.4;
+const CLOSEST = 17.6;
+const MONUMENT_SIZE = 260;
 const SAME_SPOT = 150;
 const ZOOMS: Record<string, number> = {
   Peak: 13.2, Glacier: 13, Canyon: 12.6, Fjord: 12.4, Lake: 13.4, 'National park': 12,
@@ -38,8 +41,16 @@ const STREETS = ['Street', 'Square'];
 
 const tiles = new Map<string, Promise<Highlight[]>>();
 
-export function zoomFor({ kind }: Stop): number {
-  return ZOOMS[kind] ?? CLOSE;
+export function zoomFor(stop: Stop): number {
+  const zoom = ZOOMS[stop.kind] ?? CLOSE;
+  const monument = monumentOf(stop);
+  if (!monument) {
+    return zoom + Math.log2(metresPerPixel(stop.lat) / metresPerPixel(PARIS.lat));
+  }
+  const width = 2 * Math.max(...monument.footprint.map(([east, north]) => Math.hypot(east, north)));
+  const metres = Math.max(width, monument.height);
+  const fitting = DETAIL + Math.log2((MONUMENT_SIZE * metresPerPixel(stop.lat)) / metres);
+  return Math.max(zoom, Math.min(CLOSEST, fitting));
 }
 
 export function climbFor(stop: Stop): Climb | undefined {

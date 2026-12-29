@@ -119,6 +119,70 @@
   margin: 0;
 }
 
+.jp-Jupytour-select {
+  position: relative;
+  flex: 1;
+}
+
+.jp-Jupytour-select select {
+  width: 100%;
+  padding-right: 30px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.jp-Jupytour-select :is(select, option) {
+  text-transform: none;
+}
+
+.jp-Jupytour-select svg {
+  position: absolute;
+  top: calc(50% - 8px);
+  right: 8px;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .jp-Jupytour-select select:hover {
+    background: var(--jp-layout-color2);
+  }
+}
+
+@supports (appearance: base-select) {
+  .jp-Jupytour-select select,
+  .jp-Jupytour-select ::picker(select) {
+    appearance: base-select;
+  }
+
+  .jp-Jupytour-select select::picker-icon {
+    display: none;
+  }
+
+  .jp-Jupytour-select ::picker(select) {
+    margin-top: 4px;
+    padding: 4px;
+    border: 0;
+    border-radius: 8px;
+    color: var(--jp-ui-font-color1);
+    background: var(--jp-layout-color1);
+    box-shadow: 0 4px 18px rgb(0 0 0 / 0.45);
+  }
+
+  .jp-Jupytour-select option {
+    padding: 6px 8px;
+    border-radius: 6px;
+  }
+
+  .jp-Jupytour-select option:is(:hover, :focus-visible) {
+    outline: 0;
+    background: var(--jp-layout-color2);
+  }
+
+  .jp-Jupytour-select option:checked {
+    font-weight: 600;
+  }
+}
+
 .jp-Jupytour-heights {
   flex: none;
   flex-direction: column;

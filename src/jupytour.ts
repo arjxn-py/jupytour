@@ -18,7 +18,7 @@ import { KEEPS_PLACES, PARIS, isSame, nearestDestination, savePlaces, savedPlace
 import { element } from './pin';
 import { hidePosition } from './privacy';
 import type { FromServer, Person } from './protocol';
-import { Scene } from './scene';
+import { isStill, Scene } from './scene';
 import { hasImagery, type Imagery } from './scenery';
 import { linkTo, takeSharedView } from './share';
 import { EYE, MAX_LATITUDE, RANGE, bearing, groundDistance, keyOf, metresPerPixel, moved, ZOOM, type Place } from './terrain';
@@ -167,6 +167,7 @@ export class Jupytour {
       share: () => this.share(),
       showSatellite: shown => (this.scene.satellite = shown),
       showSight: shown => (this.scene.shaded = shown),
+      showEntrance: entrance => (this.scene.entrance = entrance),
       toggleJupyter
     });
 
@@ -234,6 +235,7 @@ export class Jupytour {
     });
     this.hideCredits = showCredits(this.controls, map);
     this.scene.satellite = this.menus.satellite = satellite;
+    this.scene.entrance = this.menus.entrance = isStill() ? 'none' : 'rise';
     model.sharedMetadataChanged.connect(this.showSaved, this);
     this.showSaved();
     this.connection = new Connection(
