@@ -46,7 +46,7 @@ const TEMPLATE = `
     <h3>Map style</h3>
     <label><input type="checkbox" class="jp-Jupytour-sight" /> Show only what I can see</label>
     <label><input type="checkbox" class="jp-Jupytour-satellite" /> Satellite photos</label>
-    <label>Monuments <select class="jp-Jupytour-entrance jp-mod-styled">${ENTRANCE_OPTIONS.join('')}</select></label>
+    <label>Monuments <span class="jp-Jupytour-select"><select class="jp-Jupytour-text jp-Jupytour-entrance">${ENTRANCE_OPTIONS.join('')}</select>${caretDownEmptyIcon.svgstr}</span></label>
   </section>
   <button type="button" class="jp-Jupytour-keys" title="Keyboard">${keyboardIcon.svgstr}</button>
   <section class="jp-Jupytour-menu" popover autofocus tabindex="-1" data-lm-suppress-shortcuts aria-label="Keyboard">
