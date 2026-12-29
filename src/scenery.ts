@@ -16,12 +16,12 @@ import type { Stop } from './highlights';
 import type { Models } from './models';
 import type { Sky } from './sky';
 import { css, type Air, type Sun } from './sun';
-import { TILE, TILE_URL } from './terrain';
+import { TILE, TILE_URL, WORLD, project, tileUrl, type Place } from './terrain';
 import { restyleBuildings } from './tiles';
 import type { View } from './view';
 
 const PREFIX = 'jupytour-';
-export const GROUND = `${PREFIX}ground`;
+const GROUND = `${PREFIX}ground`;
 const SHADE = `${PREFIX}shade`;
 const OSM = `${PREFIX}osm`;
 const NEAR = `${PREFIX}near`;
@@ -29,6 +29,7 @@ const FAR = `${PREFIX}far`;
 export const BUILDINGS = `${PREFIX}buildings`;
 export const LANDMARKS = `${PREFIX}landmarks`;
 const SATELLITE = `${PREFIX}satellite`;
+const PLANET = `${PREFIX}planet`;
 const SEA = `${PREFIX}sea`;
 const BRIDGES = `${PREFIX}bridges`;
 const CONTACT = `${PREFIX}contact`;
@@ -89,6 +90,11 @@ const HILL_STEP = 4;
 const OSM_ATTRIBUTION =
   '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const IMAGERY_TILE = 256;
+const COARSER = 2;
+const SKIPPED = 3;
+// MapLibre cannot draw a photo on ground that is 14 zoom levels sharper, so close to the ground it needs the second one.
+const PLANET_ZOOMS = [3, 6];
+const HIGH_UP = 9;
 const COLOURFUL = 0.35;
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const NAME: ExpressionSpecification = [
@@ -127,6 +133,8 @@ const label = {
 // On terrain, MapLibre keeps the first frame of an opacity change, so the change cannot be gradual.
 const INSTANT = { 'raster-fade-duration': 0, 'raster-opacity-transition': { duration: 0 } };
 
+const PHOTO = { 'raster-brightness-min': 0.06, 'raster-saturation': 0.1 };
+
 const LAYERS: LayerSpecification[] = [
   { id: `${PREFIX}night`, type: 'background', paint: { 'background-color': '#b9c6cf' } },
   {
@@ -148,11 +156,18 @@ const LAYERS: LayerSpecification[] = [
     paint: { 'fill-color': '#5f93bf' }
   },
   {
+    id: PLANET,
+    type: 'raster',
+    source: PLANET,
+    layout: { visibility: 'none' },
+    paint: { 'raster-fade-duration': 0, ...PHOTO }
+  },
+  {
     id: SATELLITE,
     type: 'raster',
     source: SATELLITE,
     layout: { visibility: 'none' },
-    paint: { 'raster-fade-duration': 150, 'raster-brightness-min': 0.06, 'raster-saturation': 0.1 }
+    paint: { 'raster-fade-duration': 150, ...PHOTO }
   },
   {
     id: SEA,
@@ -306,6 +321,36 @@ export function showNames(map: MapLibre, shown: boolean): void {
   [TOWNS, ...NAMES].forEach(id => map.setLayoutProperty(id, 'visibility', shown ? 'visible' : 'none'));
 }
 
+function photoSize(): number {
+  return IMAGERY_TILE / Math.min(2, Math.max(1, window.devicePixelRatio));
+}
+
+function fetchAround(url: string, place: Place, zoom: number, reach: number): void {
+  const tiles = 2 ** zoom;
+  const { x, y } = project(place);
+  const [column, row] = [x, y].map(position => Math.floor((position * tiles) / WORLD));
+  for (let dy = Math.max(-reach, -row); dy <= Math.min(reach, tiles - 1 - row); dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      fetch(tileUrl(url, zoom, (column + dx + tiles) % tiles, row + dy)).catch(() => {});
+    }
+  }
+}
+
+// Puts the files for a flight to a place, or away from it, in the cache of the browser.
+// Sharp photos would be too many to arrive in time, so it returns the zoom of the finest photos to fly with.
+export function preload(map: MapLibre, { url, maxZoom }: Imagery, place: Place, zoom: number): number {
+  const finest = Math.min(maxZoom, Math.round(zoom + Math.log2(TILE / photoSize()))) - COARSER;
+  if (map.getLayoutProperty(SATELLITE, 'visibility') !== 'none') {
+    PLANET_ZOOMS.forEach(level => fetchAround(url, place, level, 1));
+    for (let level = finest % SKIPPED; level <= finest; level += SKIPPED) {
+      fetchAround(url, place, level, level === finest ? 2 : 1);
+    }
+  }
+  fetchAround(TILE_URL, place, dem.maxzoom, 1);
+  fetchAround(OSM_URL, place, OSM_ZOOM, 1);
+  return finest;
+}
+
 export function showHighlights(map: MapLibre, highlights: Stop[]): void {
   map.getSource<GeoJSONSource>(LANDMARKS)?.setData({
     type: 'FeatureCollection',
@@ -326,7 +371,7 @@ export function hasImagery(map: MapLibre): boolean {
 }
 
 export function showSatellite(map: MapLibre, shown: boolean): void {
-  const photo = [SATELLITE, SEA, BRIDGES];
+  const photo = [PLANET, SATELLITE, SEA, BRIDGES];
   const order = map.getLayersOrder().filter(id => !photo.includes(id));
   const highest = order.findLastIndex(id => isRaster(map, id));
   for (const id of photo) {
@@ -342,13 +387,14 @@ export interface SceneryOptions {
   downloads: Downloads;
   canRaise(): boolean;
   isGlobe(): boolean;
+  finestPhotos(): number;
 }
 
 export function addScenery(
   { map, layer }: View,
   models: Models,
   sky: Sky,
-  { imagery, downloads, canRaise, isGlobe }: SceneryOptions
+  { imagery, downloads, canRaise, isGlobe, finestPhotos }: SceneryOptions
 ): () => void {
   const restoreBuildings = restyleBuildings(map, OSM, downloads);
   const before = { glyphs: map.getGlyphs(), sky: map.getSky(), light: map.getLight(), terrain: map.getTerrain() };
@@ -413,13 +459,10 @@ export function addScenery(
       features: []
     }
   });
-  map.addSource(SATELLITE, {
-    type: 'raster',
-    tiles: [imagery.url],
-    tileSize: IMAGERY_TILE / Math.min(2, Math.max(1, window.devicePixelRatio)),
-    maxzoom: imagery.maxZoom,
-    attribution: imagery.attribution
-  });
+  const photos = { type: 'raster' as const, tiles: [imagery.url], attribution: imagery.attribution };
+  map.addSource(SATELLITE, { ...photos, tileSize: photoSize(), maxzoom: imagery.maxZoom });
+  // It lies under the sharp photos, so that there is something to see while they load.
+  map.addSource(PLANET, photos);
   map.addLayer(layer, lowest);
   LAYERS.forEach(layer => map.addLayer(layer, TOP.includes(layer.id) ? undefined : lowest));
   map.addLayer(models.layer, TOWNS);
@@ -430,11 +473,14 @@ export function addScenery(
   const satellite = map.getSource(SATELLITE)!;
   const tileZoom = satellite.calculateTileZoom!;
   satellite.calculateTileZoom = (centre, distance, ...rest) => {
-    const zoom = tileZoom(centre, distance, ...rest);
+    const finest = finestPhotos();
+    const ideal = tileZoom(centre, distance, ...rest);
+    const zoom = finest === Infinity ? ideal : finest - SKIPPED * Math.max(0, Math.ceil((finest - ideal) / SKIPPED));
     return Math.round(centre) < DETAILED ? Math.min(zoom, DETAILED - 1)
       : distance < CLOSE_BY ? Math.max(zoom, DETAILED)
       : zoom;
   };
+  map.getSource(PLANET)!.calculateTileZoom = zoom => PLANET_ZOOMS[zoom < HIGH_UP ? 0 : 1];
   map.setSourceTileLodParams(ZOOM_LEVELS_ON_SCREEN, 3, OSM);
   const buildings = map.getSource(OSM)!;
   const buildingZoom = buildings.calculateTileZoom!;
@@ -461,7 +507,7 @@ export function addScenery(
     bend(isGlobe());
     dress(map, { look: undefined });
     [...LAYERS.map(({ id }) => id), layer.id, MODELS, SKY, DUSK].forEach(id => map.removeLayer(id));
-    [GROUND, SHADE, NEAR, FAR, OSM, LANDMARKS, SATELLITE].forEach(id => map.removeSource(id));
+    [GROUND, SHADE, NEAR, FAR, OSM, LANDMARKS, SATELLITE, PLANET].forEach(id => map.removeSource(id));
     restoreBuildings();
     map.setGlyphs(before.glyphs);
     map.setSky(before.sky);

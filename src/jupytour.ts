@@ -340,7 +340,7 @@ export class Jupytour {
   private goTo(destination: Destination, climb?: Climb): void {
     this.tour.end();
     void highlightsAt(destination);
-    this.scene.travel({ bearing: 0, ...destination }, destination.zoom);
+    this.scene.travel({ bearing: 0, ...destination }, destination.zoom, true);
     void this.standAt(destination, destination.name, climb);
   }
 
