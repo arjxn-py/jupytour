@@ -1,6 +1,6 @@
 import { monumentAt, monumentOf } from './monuments';
 import { PARIS } from './places';
-import { ZOOM as DETAIL, groundDistance, metresPerPixel, type Place } from './terrain';
+import { ZOOM as DETAIL, groundDistance, metresPerPixel, moved, type Place } from './terrain';
 
 export interface Stop extends Place {
   name: string;
@@ -23,8 +23,11 @@ type Row = [title: string, kind: string, lng: number, lat: number, fame: number]
 const ZOOM = 5;
 const TILES = 2 ** ZOOM;
 const CLOSE = 16.4;
-const CLOSEST = 17.6;
-const MONUMENT_SIZE = 260;
+const CLOSEST = 18.2;
+const WIDE = 0.7;
+const BROAD = 0.52;
+const TALL = 0.5;
+const BUTTONS = 100;
 const SAME_SPOT = 150;
 const ZOOMS: Record<string, number> = {
   Peak: 13.2, Glacier: 13, Canyon: 12.6, Fjord: 12.4, Lake: 13.4, 'National park': 12,
@@ -41,16 +44,31 @@ const STREETS = ['Street', 'Square'];
 
 const tiles = new Map<string, Promise<Highlight[]>>();
 
-export function zoomFor(stop: Stop): number {
-  const zoom = ZOOMS[stop.kind] ?? CLOSE;
+// As close as the monument still fits, or its main part when it is a long wall.
+export function frame(stop: Stop, window: { clientWidth: number; clientHeight: number }): { center: Place; zoom: number } {
+  const usual = (ZOOMS[stop.kind] ?? CLOSE) + Math.log2(metresPerPixel(stop.lat) / metresPerPixel(PARIS.lat));
   const monument = monumentOf(stop);
   if (!monument) {
-    return zoom + Math.log2(metresPerPixel(stop.lat) / metresPerPixel(PARIS.lat));
+    return { center: stop, zoom: usual };
   }
-  const width = 2 * Math.max(...monument.footprint.map(([east, north]) => Math.hypot(east, north)));
-  const metres = Math.max(width, monument.height);
-  const fitting = DETAIL + Math.log2((MONUMENT_SIZE * metresPerPixel(stop.lat)) / metres);
-  return Math.max(zoom, Math.min(CLOSEST, fitting));
+  const [east, north] = [0, 1].map(axis => {
+    const along = monument.footprint.map(point => point[axis]);
+    return { from: Math.min(...along), to: Math.max(...along) };
+  });
+  const size = monument.size ?? Math.max(east.to - east.from, north.to - north.from);
+  const middle = monument.size
+    ? monument
+    : moved(moved(monument, 90, (east.from + east.to) / 2), 0, (north.from + north.to) / 2);
+  const { clientWidth, clientHeight } = window;
+  const pixelsPerMetre = Math.min(
+    Math.min(WIDE * clientWidth, BROAD * clientHeight) / size,
+    (TALL * (clientHeight - BUTTONS)) / monument.height
+  );
+  const fitting = DETAIL + Math.log2(metresPerPixel(stop.lat) * pixelsPerMetre);
+  return {
+    center: stop.bearing === undefined ? middle : stop,
+    zoom: Math.max(usual, Math.min(CLOSEST, fitting))
+  };
 }
 
 export function climbFor(stop: Stop): Climb | undefined {

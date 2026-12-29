@@ -5,6 +5,7 @@ export interface Monument extends Place {
   name: string;
   footprint: [number, number][];
   height: number;
+  size?: number;
   model: string;
   view?: [number, number];
   followsLand?: boolean;
