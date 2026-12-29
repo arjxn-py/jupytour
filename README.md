@@ -12,7 +12,7 @@ Jupytour turns a map into places you can stand in. It knows about 109,000 famous
 
 ## What you can do
 
-- **Take a tour.** Go anywhere on the map and the famous places around you are listed, with photos and a short text. Press **Take the tour**.
+- **Take a tour.** Go anywhere on the map and the famous places around you are listed, with photos and a short text. Press **Tour 40 places**.
 - **See the real view.** Stand on a peak, a roof or a street. Drag to look around, scroll to zoom in, walk with W A S D or the arrow keys, and hold Shift to run. The famous places in sight have a name and a distance.
 - **Change the light.** Drag the sun from sunrise to sunset. The times are today’s real ones for that place.
 - **Make your own tour.** Star places or add any spot, write what visitors should know, and put the stops in order. The tour is saved inside the map file, so you can share it like any other file.
@@ -46,7 +46,7 @@ This installs JupyterLab and JupyterGIS too.
 ## Use it
 
 1. In the JupyterLab launcher, click **Jupytour**. You stand in Paris, in front of the Eiffel Tower. Drag to look around.
-2. Press **Take the tour**, or **See the map**.
+2. Press **Tour 40 places**, or **See the map**.
 3. On the map, click a photo or any spot, and press **Stand here**. Press Esc to go back to the map.
 4. Click **Paris** at the top left to pick another city or mountain, or to search for a place.
 5. A tour has the whole window. Press **Show Jupyter** at the top right to bring back the menus and your files. It stays that way until you press **Hide Jupyter**.

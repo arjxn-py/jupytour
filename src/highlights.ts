@@ -7,6 +7,7 @@ export interface Stop extends Place {
   kind: string;
   title?: string;
   text?: string;
+  year?: number;
   bearing?: number;
   hour?: number;
 }

@@ -3,6 +3,7 @@ import { groundDistance, moved, project, type Place } from './terrain';
 
 export interface Monument extends Place {
   name: string;
+  year?: number;
   footprint: [number, number][];
   height: number;
   model: string;

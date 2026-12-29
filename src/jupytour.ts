@@ -14,6 +14,7 @@ import { away } from './horizon';
 import type { Footing, LightRequest, LightResult, LoadRequest } from './light.worker';
 import { Menus } from './menus';
 import { Message } from './message';
+import { monumentOf } from './monuments';
 import { KEEPS_PLACES, PARIS, isSame, nearestDestination, savePlaces, savedPlaces, type Destination } from './places';
 import { element } from './pin';
 import { hidePosition } from './privacy';
@@ -37,6 +38,8 @@ const NEAREST = 4000;
 const WIDER = 4;
 const FARTHEST = 200_000;
 const MANY = 40;
+const READING = 6000;
+const FIRST_SENTENCE = /^.{20,}?[.!?](?=\s|$)/;
 const NEARBY = 3000;
 const BESIDE = 50;
 const CHECKED = 29_000;
@@ -109,6 +112,9 @@ export class Jupytour {
   private posted = 0;
   private slow = 0;
   private turning = 0;
+  private isTitled = false;
+  private fading = 0;
+  private readonly title = element('title');
 
   constructor(options: JupytourOptions) {
     const { map, model, path, serverSettings, imagery, resume, inView, inNotebook, toggleJupyter, touring, stopped } = options;
@@ -141,7 +147,7 @@ export class Jupytour {
     this.placeName = start.name;
 
     const bar = element('bar');
-    this.controls.append(bar);
+    this.controls.append(this.title, bar);
     map.getContainer().append(this.controls);
     this.listeners.push(stayAboveToasts(this.controls));
     this.heights = new Heights(bar, {
@@ -168,6 +174,10 @@ export class Jupytour {
       showSatellite: shown => (this.scene.satellite = shown),
       showSight: shown => (this.scene.shaded = shown),
       showEntrance: entrance => (this.scene.entrance = entrance),
+      showTitles: shown => {
+        this.isTitled = shown;
+        this.showTitle();
+      },
       toggleJupyter
     });
 
@@ -193,6 +203,11 @@ export class Jupytour {
         }, TURN_INTERVAL);
       },
       removeNote: id => void this.connection.send({ type: 'remove', id }),
+      arrive: stop => {
+        if (stop === this.tour.stop) {
+          this.showTitle();
+        }
+      },
       look: looking => {
         this.lookNext &&= looking;
         this.tray.looking = looking;
@@ -214,6 +229,7 @@ export class Jupytour {
       opened: touring,
       visit: (stop, stops) => {
         this.lookNext = false;
+        this.hideTitle();
         this.tour.looking = this.scene.isLooking;
         this.tray.mark(stop, stops);
         this.scene.visit(stop);
@@ -226,12 +242,18 @@ export class Jupytour {
           this.relight();
         }
       },
+      ended: () => this.hideTitle(),
+      unfolded: () => {
+        this.hideTitle();
+        this.tray.showCurrent();
+      },
       look: stop => this.lookFrom(stop),
       goTo: destination => this.goTo(destination),
       closed: () => {
+        this.hideTitle();
         this.daylight.follow();
         this.tray.mark();
-        this.showTourButton();
+        this.tray.paused = this.tour.isPaused;
         void this.findHighlights();
       }
     });
@@ -239,6 +261,7 @@ export class Jupytour {
     this.scene.satellite = this.menus.satellite = satellite;
     this.scene.entrance = this.menus.entrance = isStill() ? 'none' : 'rise';
     model.sharedMetadataChanged.connect(this.showSaved, this);
+    this.tray.isMine = this.saved().length > 1;
     this.showSaved();
     this.connection = new Connection(
       serverSettings,
@@ -273,6 +296,7 @@ export class Jupytour {
     clearTimeout(this.slow);
     clearTimeout(this.turning);
     clearTimeout(this.settling);
+    clearTimeout(this.fading);
     this.listeners.forEach(listener => listener.unsubscribe());
     this.model.sharedMetadataChanged.disconnect(this.showSaved, this);
     this.tour.dispose();
@@ -366,20 +390,8 @@ export class Jupytour {
   }
 
   private startTour(): void {
-    if (this.tour.isPaused) {
-      this.tour.resume();
-      return;
-    }
-    const mine = this.saved();
-    const { listed } = this.tray;
-    const centre = this.map.getCenter().wrap();
-    const isHere = this.tray.isMine || mine.some(stop => groundDistance(centre, stop) < RANGE);
-    const isMine = mine.length > 1 && (isHere || listed.length < 2);
-    this.tour.open(isMine ? this.saved : () => listed);
-  }
-
-  private showTourButton(): void {
-    this.tray.showTour(Math.max(this.highlights.length, this.saved().length), this.tour.isPaused);
+    const { highlights } = this;
+    this.tour.open(this.tray.isMine ? this.saved : () => highlights);
   }
 
   private lookFrom(stop: Stop): void {
@@ -399,6 +411,28 @@ export class Jupytour {
       const distance = groundDistance(this.place, highlight);
       return distance > FACE_FROM && distance < FACE_WITHIN;
     });
+  }
+
+  private hideTitle(): void {
+    clearTimeout(this.fading);
+    this.title.classList.remove('jp-mod-shown');
+    this.scene.year = undefined;
+  }
+
+  private showTitle(): void {
+    const { stop, isTouring, panel } = this.tour;
+    this.hideTitle();
+    if (!this.isTitled || !stop || !isTouring || panel) {
+      return;
+    }
+    const name = document.createElement('h2');
+    const line = document.createElement('p');
+    name.textContent = stop.name;
+    line.textContent = stop.text?.match(FIRST_SENTENCE)?.[0] ?? stop.text ?? '';
+    this.title.replaceChildren(name, line);
+    this.title.classList.add('jp-mod-shown');
+    this.scene.year = stop.year ?? monumentOf(stop)?.year;
+    this.fading = window.setTimeout(() => this.hideTitle(), READING);
   }
 
   private visit(stop: Stop, isMine: boolean): void {
@@ -515,7 +549,6 @@ export class Jupytour {
       this.highlights.map(stop => ({ ...stop, inSight: !!this.inSight.get(keyOf(stop)) })),
       this.empty
     );
-    this.showTourButton();
   }
 
   private readonly saved = (): Stop[] => savedPlaces(this.model);
@@ -523,7 +556,6 @@ export class Jupytour {
   private showSaved(): void {
     const stops = this.saved();
     this.tray.showMine(stops);
-    this.showTourButton();
     const [first] = stops;
     // In a notebook, the stops of an open tour can come from the next cell.
     if (this.inNotebook && this.isEmpty && first && groundDistance(this.place, first) > RANGE) {
