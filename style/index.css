@@ -415,9 +415,14 @@
 }
 
 .jGIS-Mainview-Container:has(.jp-Jupytour-controls) .jgis-status-bar,
+.jGIS-Mainview-Container:has(.jp-Jupytour-controls) .jgis-story-map-interaction-bar-root,
 .jGIS-Mainview-Container:has(.jp-Jupytour-controls):not(.jp-OutputArea *) .maplibregl-ctrl-group:has(> .maplibregl-ctrl-fullscreen),
 .jgis-narrow:has(.jp-Jupytour-controls):not(.jp-OutputArea *) .maplibregl-ctrl-scale {
   display: none;
+}
+
+.jgis-story-presentation:has(.jp-Jupytour-controls) :is(.jgis-panels-wrapper, .jgis-story-virtualizer-scroll, .jgis-story-title-bar) {
+  visibility: hidden;
 }
 
 @container (height < 300px) {
@@ -1376,6 +1381,50 @@
 .jp-Jupytour-looking .jp-Jupytour-player {
   flex: 0 1 460px;
   margin: 0 0 0 auto;
+}
+
+.jp-Jupytour-stand {
+  position: absolute;
+  bottom: 84px;
+  left: 50%;
+  z-index: 41;
+  translate: -50%;
+}
+
+.jp-Jupytour-stand > jp-button {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background: var(--jp-brand-color1);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.45);
+}
+
+.jp-Jupytour-stand .jp-ToolbarButtonComponent-label {
+  color: var(--jp-ui-inverse-font-color1);
+  font-size: var(--jp-ui-font-size2);
+}
+
+.jp-mod-story :is(.jp-Jupytour-chip, .jp-Jupytour-github, .jp-Jupytour-jupyter, .jp-Jupytour-tray, .jp-Jupytour-panels, .jp-Jupytour-leave, .jp-Jupytour-verdict, .jp-Jupytour-cardBody small) {
+  display: none;
+}
+
+.jp-Jupytour-looking > .jp-mod-story .jp-mod-stop {
+  position: absolute;
+  right: 10px;
+  bottom: 74px;
+  display: flex;
+  width: min(460px, 100cqw - 20px);
+  max-height: 40cqh;
+}
+
+.jp-Jupytour-looking > .jp-mod-story .jp-mod-stop .jp-Jupytour-cardPhoto {
+  display: block;
+}
+
+.jp-Jupytour-looking > .jp-mod-story .jp-mod-stop .jp-Jupytour-cardText {
+  display: block;
+  max-height: calc(40cqh - 36px);
+  overflow: auto;
 }
 
 .jp-Jupytour-previous svg {

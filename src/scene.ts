@@ -109,6 +109,7 @@ export interface SceneEvents {
   turn(): void;
   removeNote(id: string): void;
   look(looking: boolean): void;
+  leave?(): void;
   arrive(stop: Stop): void;
   lookAround(): void;
 }
@@ -438,6 +439,10 @@ export class Scene {
   }
 
   leaveLook(): void {
+    if (this.events.leave) {
+      this.events.leave();
+      return;
+    }
     const from = this.camera();
     this.setLooking(false);
     const { before } = this;
@@ -463,7 +468,11 @@ export class Scene {
       this.flyOver(camera);
     } else {
       this.map.jumpTo(camera);
-      this.map.once('idle', () => preload(this.map, this.imagery, place, zoom));
+      this.map.once('idle', () => {
+        if (!this.disposed.signal.aborted) {
+          preload(this.map, this.imagery, place, zoom);
+        }
+      });
     }
     this.turn(bearing, LEVEL);
   }
@@ -481,7 +490,7 @@ export class Scene {
     return this.isFlat ? { pitch: 0, bearing: 0 } : { pitch: OVERVIEW.pitch, bearing };
   }
 
-  async afterArrival(move: () => void): Promise<void> {
+  private async afterArrival(move: () => void): Promise<void> {
     const { flight } = this;
     await this.arrival;
     if (flight === this.flight) {
@@ -490,7 +499,7 @@ export class Scene {
     }
   }
 
-  visit(stop: Stop): void {
+  visit(stop: Stop, landed?: () => void): void {
     const { map } = this;
     if (this.looking) {
       this.setLooking(false);
@@ -516,16 +525,21 @@ export class Scene {
     if (isStill()) {
       map.jumpTo(camera);
       arrive();
+      landed?.();
     } else {
       setTimeout(arrive, this.flyOver(camera) - ENTRANCE_TIME);
       const resized = map.on('resize', () => {
         if (flight === this.flight) {
-          this.visit(stop);
+          this.visit(stop, landed);
         }
       });
       map.once('moveend', () => {
         resized.unsubscribe();
-        map.once('idle', orbit);
+        if (!landed) {
+          map.once('idle', orbit);
+        } else if (flight === this.flight) {
+          landed();
+        }
       });
     }
   }

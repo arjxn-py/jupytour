@@ -1,6 +1,6 @@
 import { caretDownEmptyIcon, closeIcon } from '@jupyterlab/ui-components';
 
-import type { Stop } from './highlights';
+import { wayBack, type Stop } from './highlights';
 import { element } from './pin';
 import { read } from './wikipedia';
 
@@ -121,7 +121,7 @@ export class Player {
   private label(): void {
     this.find('playerLook').textContent =
       this.isPaused ? 'Continue the tour'
-      : this.isLooking ? 'Back to the map'
+      : this.isLooking || this.stop?.segment ? wayBack(this.stop)
       : 'Stand here';
   }
 

@@ -1,7 +1,7 @@
 import type { IRenderMimeRegistry } from '@jupyterlab/rendermime';
 import { closeIcon } from '@jupyterlab/ui-components';
 
-import type { Stop } from './highlights';
+import { wayBack, type Stop } from './highlights';
 import { element } from './pin';
 import { DESTINATIONS, destinationAt, type Destination } from './places';
 import { POSTCARDS } from './postcards';
@@ -126,7 +126,7 @@ export class Card {
   }
 
   set looking(looking: boolean) {
-    this.find('cardLook').textContent = looking ? 'Back to the map' : 'Stand here';
+    this.find('cardLook').textContent = looking ? wayBack(this.stop) : 'Stand here';
   }
 
   private fill(stop: Stop, article?: Partial<Article>): void {

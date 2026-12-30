@@ -52,7 +52,7 @@ function isStop(value: unknown): value is Stop {
   return typeof name === 'string' && typeof kind === 'string' && Number.isFinite(lng) && Number.isFinite(lat);
 }
 
-function storyStops(model: IJupyterGISModel): Stop[] {
+export function storyStops(model: IJupyterGISModel): Stop[] {
   return (model.getSelectedStory().story?.storySegments ?? []).flatMap(segment => {
     const layer = model.getLayer(segment);
     const { latitude: lat, longitude: lng, zoom, bearing, content } = (layer?.parameters ?? {}) as IStorySegmentLayer;

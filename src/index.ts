@@ -14,20 +14,22 @@ import type { Contents } from '@jupyterlab/services';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { IStateDB } from '@jupyterlab/statedb';
 import { CommandToolbarButton, LabIcon } from '@jupyterlab/ui-components';
-import { UUID } from '@lumino/coreutils';
+import { UUID, type ReadonlyPartialJSONObject } from '@lumino/coreutils';
+import { Widget } from '@lumino/widgets';
 import type { Map as MapLibre } from 'maplibre-gl';
 
 import logo from '../docs/logo.svg';
 import { icon } from './icon';
 import { Jupyter } from './jupyter';
 import type { Jupytour } from './jupytour';
-import { KEY, PARIS, isTour } from './places';
+import { KEY, PARIS, isTour, storyStops } from './places';
 import { PLAN, findStops, type Plan } from './planner';
 import type { Imagery } from './scenery';
 import { skill } from './skill';
 
 const PLUGIN = 'jupytour:plugin';
 const TOGGLE = 'jupytour:toggle';
+const STAND = 'jupytour:stand';
 const CREATE = 'jupytour:create';
 const MAKE = 'jupytour:make-tour';
 const PANELS = 'jupytergis:togglePanel';
@@ -117,7 +119,10 @@ const plugin: JupyterFrontEndPlugin<void> = {
     const running = new Map<IJupyterGISWidget, Jupytour>();
     const starting = new Set<IJupyterGISWidget>();
     const made = new Set<string>();
-    const refresh = () => commands.notifyCommandChanged(TOGGLE);
+    const refresh = () => {
+      commands.notifyCommandChanged(TOGGLE);
+      commands.notifyCommandChanged(STAND);
+    };
     const current = () => tracker.currentWidget?.model;
     const isMapLibre = (model: IJupyterGISModel) => model.getOptions().mapAdapter === 'maplibre';
     const loadedSettings = settings?.load(PLUGIN).catch(error => {
@@ -291,6 +296,17 @@ const plugin: JupyterFrontEndPlugin<void> = {
       }
     });
 
+    const withId = ({ id }: ReadonlyPartialJSONObject) => tracker.find(widget => widget.id === id);
+
+    commands.addCommand(STAND, {
+      label: 'Stand here',
+      isVisible: args => {
+        const widget = withId(args);
+        return !!widget && !running.has(widget) && !isTour(widget.model) && storyStops(widget.model).length > 0;
+      },
+      execute: args => open(withId(args)!)
+    });
+
     commands.addCommand(CREATE, {
       label: args => (args.isPalette ? 'New Jupytour' : 'Jupytour'),
       caption: 'Tour famous places in 3D',
@@ -338,6 +354,15 @@ const plugin: JupyterFrontEndPlugin<void> = {
       widget.model.sharedOptionsChanged.connect(refresh);
       const button = new CommandToolbarButton({ commands, id: TOGGLE, label: 'Jupytour' });
       widget.toolbar.insertBefore('separator2', 'jupytour', button);
+      widget.model.sharedModel.storyMapsChanged.connect(refresh);
+      void waitFor(widget, isAny).then(map => {
+        if (map) {
+          const stand = new CommandToolbarButton({ commands, id: STAND, args: { id: widget.id } });
+          stand.addClass('jp-Jupytour-stand');
+          Widget.attach(stand, widget.node.querySelector<HTMLElement>('[data-jgis-map]')!);
+          widget.disposed.connect(() => stand.dispose());
+        }
+      });
     });
   }
 };
