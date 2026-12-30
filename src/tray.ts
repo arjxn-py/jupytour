@@ -71,7 +71,6 @@ export class Tray {
   private empty: Empty = 'loading';
   private expanded = false;
   private isLooking = false;
-  private isWelcoming = false;
   private isPaused = false;
   isMine = false;
 
@@ -102,8 +101,8 @@ export class Tray {
 
   set looking(looking: boolean) {
     this.isLooking = looking;
-    this.isWelcoming &&= looking;
-    this.label();
+    this.node.classList.remove('jp-mod-welcoming');
+    this.find('look').textContent = looking ? 'Back to the map' : 'Stand here';
     this.list();
   }
 
@@ -125,8 +124,7 @@ export class Tray {
   }
 
   welcome(): void {
-    this.isWelcoming = true;
-    this.label();
+    this.node.classList.add('jp-mod-welcoming');
   }
 
   showPlace(name: string): void {
@@ -174,15 +172,6 @@ export class Tray {
     }
   }
 
-  private label(): void {
-    const { isWelcoming, isLooking } = this;
-    this.node.classList.toggle('jp-mod-welcoming', isWelcoming);
-    this.find('look').textContent =
-      isWelcoming ? 'See the map'
-      : isLooking ? 'Back to the map'
-      : 'Stand here';
-  }
-
   private open(isMine: boolean): void {
     this.isMine = isMine;
     this.list();
@@ -197,7 +186,7 @@ export class Tray {
     const tour = this.find('tour');
     tour.innerHTML = `${PLAY} Tour ${length} ${isMine ? 'stops' : 'places'}`;
     tour.hidden = this.isPaused || length < 2;
-    const isMain = !tour.hidden && (this.isWelcoming || !this.isLooking);
+    const isMain = !tour.hidden && !this.isLooking;
     tour.classList.toggle('jp-mod-main', isMain);
     this.find('look').classList.toggle('jp-mod-main', !isMain);
     this.find('around').ariaPressed = `${!isMine}`;
