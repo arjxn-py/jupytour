@@ -42,6 +42,8 @@ export const KEEPS_PLACES = !PageConfig.getOption('contentsStorageDrivers').incl
 
 // A map with this key is a tour, and starts as one.
 export const KEY = 'jupytourPlaces';
+// With this key, the tour starts with big names and years.
+export const TITLES = 'jupytourTitles';
 
 export function isSame(a: Stop, b: Stop): boolean {
   return a.name === b.name && a.lng === b.lng;
