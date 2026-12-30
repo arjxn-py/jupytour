@@ -142,6 +142,8 @@ export class Scene {
   private flight = 0;
   private flying = 0;
   private landing?: { place: Place; finestPhotos: number; cruisingZoom: number; isCruising: boolean };
+  private arrival?: Promise<unknown>;
+  private isFlat = false;
   private inset?: Inset;
   private horizon?: Horizon;
   private seen: Seen[] = [];
@@ -165,6 +167,7 @@ export class Scene {
       downloads: new Downloads(here),
       canRaise: events.canStand,
       isGlobe: events.isGlobe,
+      isFlat: () => this.isFlat,
       finestPhotos: () => this.finestPhotos()
     });
     showLight(map, false);
@@ -434,9 +437,9 @@ export class Scene {
     const from = this.camera();
     this.setLooking(false);
     const { before } = this;
-    const { bearing } = this.heading;
+    const bearing = this.isFlat ? 0 : this.heading.bearing;
     const camera = this.overview(this.place, before, bearing);
-    void this.fly(from, () => camera).then(arrived => {
+    this.arrival = this.fly(from, () => camera).then(arrived => {
       if (arrived) {
         this.map.setCenterClampedToGround(true);
         this.map.jumpTo({ center: this.place, ...before, bearing });
@@ -451,7 +454,7 @@ export class Scene {
     this.flight++;
     this.map.setCenterClampedToGround(true);
     const { bearing = this.map.getBearing() } = place;
-    const camera = { center: place, zoom, bearing, pitch: OVERVIEW.pitch };
+    const camera = { center: place, zoom, ...this.angle(bearing) };
     if (flies && !isStill()) {
       this.flyOver(camera);
     } else {
@@ -459,6 +462,28 @@ export class Scene {
       this.map.once('idle', () => preload(this.map, this.imagery, place, zoom));
     }
     this.turn(bearing, LEVEL);
+  }
+
+  faceNorth(): Promise<void> {
+    return this.afterArrival(() => this.map.resetNorth());
+  }
+
+  flatten(flat: boolean): Promise<void> {
+    this.isFlat = flat;
+    return this.afterArrival(() => this.map.easeTo(this.angle()));
+  }
+
+  private angle(bearing = this.map.getBearing()): { pitch: number; bearing: number } {
+    return this.isFlat ? { pitch: 0, bearing: 0 } : { pitch: OVERVIEW.pitch, bearing };
+  }
+
+  private async afterArrival(move: () => void): Promise<void> {
+    const { flight } = this;
+    await this.arrival;
+    if (flight === this.flight) {
+      this.flight++;
+      move();
+    }
   }
 
   visit(stop: Stop): void {
@@ -475,12 +500,11 @@ export class Scene {
     map.setCenterClampedToGround(true);
     const camera = {
       ...frame(stop, map.getContainer()),
-      pitch: OVERVIEW.pitch,
-      bearing: stop.bearing ?? map.getBearing()
+      ...this.angle(stop.bearing)
     };
     // A turn that starts before the ground is there ends up under it, so it waits until the map is idle.
     const orbit = () => {
-      if (flight === this.flight) {
+      if (flight === this.flight && !this.isFlat) {
         const bearing = map.getBearing() + ORBIT.degrees;
         map.easeTo({ bearing, duration: ORBIT.duration, easing: t => t });
       }
@@ -513,6 +537,7 @@ export class Scene {
       isCruising: false
     };
     map.once('moveend', () => (this.landing = undefined));
+    this.arrival = map.once('moveend');
     return duration;
   }
 
