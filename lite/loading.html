@@ -30,16 +30,20 @@
 </div>
 <script>
   {
-    let giveUp = 20_000;
+    let giveUp = Infinity;
     const cover = document.getElementById('jupytour-loading');
     const isReady = () => document.querySelector('.jp-Jupytour-height')?.textContent;
     if (!new URLSearchParams(location.search).has('path')) {
       cover.remove();
     }
-    const timer = setInterval(() => {
-      if (document.querySelector('.jp-Jupytour-looking')) {
-        giveUp = Math.min(giveUp, performance.now() + 3000);
+    const giveUpAfter = (selector, patience) => {
+      if (document.querySelector(selector)) {
+        giveUp = Math.min(giveUp, performance.now() + patience);
       }
+    };
+    const timer = setInterval(() => {
+      giveUpAfter('.jp-LabShell', 20_000);
+      giveUpAfter('.jp-Jupytour-tray', 3000);
       if (isReady() || performance.now() > giveUp) {
         clearInterval(timer);
         cover.style.opacity = 0;
