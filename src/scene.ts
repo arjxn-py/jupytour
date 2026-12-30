@@ -409,6 +409,10 @@ export class Scene {
     this.horizon?.show(this.place, seen);
   }
 
+  isAt(place: Place): boolean {
+    return groundDistance(this.place, place) === 0;
+  }
+
   isInPicture(place: Place): boolean {
     const { clientWidth, clientHeight } = this.map.getContainer();
     const { x, y, shown } = this.view.onScreen(place);

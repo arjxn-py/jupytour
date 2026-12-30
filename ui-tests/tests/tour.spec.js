@@ -14,7 +14,6 @@ async function goOffline(page) {
 async function newTour(page) {
   await page.goto('/lab?reset');
   await page.getByRole('button', { name: 'Jupytour' }).click();
-  await page.getByRole('button', { name: 'See the map' }).click({ timeout: 60_000 });
   await expect(highlights(page).first()).toContainText('Eiffel Tower', { timeout: 60_000 });
 }
 
@@ -76,7 +75,6 @@ test('keeps my places in the map', async ({ page }) => {
   await page.waitForTimeout(3000);
 
   await page.reload();
-  await page.getByRole('button', { name: 'Back to the map' }).first().click({ timeout: 60_000 });
-  await page.getByRole('button', { name: 'My tour', exact: true }).click();
+  await page.getByRole('button', { name: 'My tour', exact: true }).click({ timeout: 60_000 });
   await expect(myPlaces(page)).toContainText('<b>My roof</b>');
 });

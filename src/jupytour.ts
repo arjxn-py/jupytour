@@ -284,12 +284,11 @@ export class Jupytour {
     this.worker.onmessage = ({ data }: MessageEvent<LightResult>) => this.lit(data);
     this.scene.travel(start, start.zoom);
     void this.standAt(start, start.name, start.climb);
-    if (inView) {
-      this.lookNext = start.pitch === undefined;
+    if (start.pitch !== undefined) {
       this.scene.look(undefined, 0, start.pitch);
-      if (isNew) {
-        this.tray.welcome();
-      }
+    }
+    if (isNew && inView) {
+      this.tray.welcome();
     } else if (isNew && this.camera.zoom! < CLOSE_ZOOM) {
       this.message.show('Your map was zoomed out, so this starts at a famous place. To stand on your own map, zoom in first.');
     }
@@ -329,7 +328,7 @@ export class Jupytour {
     const { lng, lat } = this.map.getCenter();
     const saved = localStorage.getItem(this.storageKey);
     if (saved && (resume || zoom < CLOSE_ZOOM)) {
-      return { zoom: RESUME_ZOOM, ...JSON.parse(saved) };
+      return { zoom: zoom < CLOSE_ZOOM ? RESUME_ZOOM : zoom, ...JSON.parse(saved) };
     }
     const [first] = this.saved();
     const metres = first && groundDistance({ lng, lat }, first);
@@ -390,6 +389,9 @@ export class Jupytour {
       this.scene.leaveLook();
     } else if (this.arriving) {
       this.lookNext = true;
+      if (this.scene.isAt(this.place)) {
+        this.scene.look();
+      }
     } else if (!this.scene.isInPicture(this.place)) {
       this.lookNext = true;
       void this.standAt(this.map.getCenter().wrap(), null, 'roof');
