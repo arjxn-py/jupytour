@@ -1,4 +1,4 @@
-import type { IJupyterGISModel } from '@jupytergis/schema';
+import type { IJupyterGISModel, IStorySegmentLayer } from '@jupytergis/schema';
 import { Clipboard } from '@jupyterlab/apputils';
 import type { IRenderMimeRegistry } from '@jupyterlab/rendermime';
 import type { ServerConnection } from '@jupyterlab/services';
@@ -17,7 +17,7 @@ import type { Footing, LightRequest, LightResult, LoadRequest } from './light.wo
 import { Menus } from './menus';
 import { Message } from './message';
 import { monumentOf } from './monuments';
-import { KEEPS_PLACES, PARIS, isSame, nearestDestination, savePlaces, savedPlaces, type Destination } from './places';
+import { KEEPS_PLACES, PARIS, isSame, isTour, nearestDestination, savePlaces, savedPlaces, type Destination } from './places';
 import { element } from './pin';
 import { hidePosition } from './privacy';
 import type { FromServer, Person } from './protocol';
@@ -65,6 +65,7 @@ export interface JupytourOptions {
   imagery: Imagery;
   resume: boolean;
   inView: boolean;
+  isReading: boolean;
   inNotebook: boolean;
   toggleJupyter?(): void;
   touring(): void;
@@ -122,7 +123,7 @@ export class Jupytour {
   private readonly title = element('title');
 
   constructor(options: JupytourOptions) {
-    const { map, model, path, rendermime, serverSettings, imagery, resume, inView, inNotebook, toggleJupyter, touring, stopped } = options;
+    const { map, model, path, rendermime, serverSettings, imagery, resume, inView, isReading, inNotebook, toggleJupyter, touring, stopped } = options;
     this.map = map;
     this.model = model;
     this.camera = {
@@ -144,8 +145,8 @@ export class Jupytour {
     model.setUIState({ leftPanelOpen: false, rightPanelOpen: false });
     this.showPanels = () => model.setUIState({ leftPanelOpen, rightPanelOpen });
     this.stopped = stopped;
-    this.story = this.storyIndex();
-    this.controls.classList.toggle('jp-mod-story', this.story >= 0);
+    this.story = isReading || !isTour(model) ? this.storyIndex() : -1;
+    this.controls.classList.toggle('jp-mod-story', isReading);
     this.inNotebook = inNotebook;
     this.storageKey = `jupytour:${path}`;
     const isNew = !localStorage.getItem(this.storageKey);
@@ -203,7 +204,7 @@ export class Jupytour {
       isTouring: () => this.tour.isOpen,
       step: by => this.step(by),
       stand: (target, name = null, climb) => {
-        if (this.story < 0) {
+        if (!isReading) {
           this.tour.pause();
         }
         void this.standAt(target, name, climb);
@@ -225,7 +226,7 @@ export class Jupytour {
           this.showTitle();
         }
       },
-      leave: this.story < 0 ? undefined : () => this.stop(),
+      leave: isReading ? () => this.stop() : undefined,
       look: looking => {
         this.lookNext &&= looking;
         this.tray.looking = looking;
@@ -243,7 +244,7 @@ export class Jupytour {
     });
     this.daylight = new Daylight(this.heights.node, sun => (this.scene.sun = sun), start.hour);
     this.daylight.moveTo(start);
-    this.tour = new Tour(bar, rendermime, {
+    this.tour = new Tour(bar, rendermime, isReading, {
       opened: touring,
       visit: (stop, stops, standing) => {
         this.lookNext = false;
@@ -263,7 +264,7 @@ export class Jupytour {
       },
       ended: () => {
         this.hideTitle();
-        if (this.story >= 0) {
+        if (isReading) {
           this.stop();
         }
       },
@@ -271,7 +272,7 @@ export class Jupytour {
         this.hideTitle();
         this.tray.showCurrent();
       },
-      look: stop => (stop.segment ? this.stop() : this.lookFrom(stop)),
+      look: stop => (isReading ? this.stop() : this.lookFrom(stop)),
       goTo: destination => this.goTo(destination),
       closed: () => {
         this.hideTitle();
@@ -285,7 +286,9 @@ export class Jupytour {
     this.scene.satellite = this.menus.satellite = satellite;
     this.scene.entrance = this.menus.entrance = isStill() ? 'none' : 'rise';
     model.sharedMetadataChanged.connect(this.showSaved, this);
-    this.tray.isMine = this.saved().length > 1;
+    model.sharedLayersChanged.connect(this.showSaved, this);
+    model.sharedModel.storyMapsChanged.connect(this.showSaved, this);
+    this.tray.isMine = this.story >= 0 || this.saved().length > 1;
     this.showSaved();
     this.connection = new Connection(
       serverSettings,
@@ -303,7 +306,7 @@ export class Jupytour {
       this.scene.look(undefined, 0, start.pitch);
     }
     if (this.story >= 0) {
-      this.tour.open(this.saved, this.story, true);
+      this.tour.open(this.saved, this.story, isReading);
     } else if (isNew && inView) {
       this.tray.welcome();
     } else if (isNew && this.camera.zoom! < CLOSE_ZOOM) {
@@ -313,12 +316,13 @@ export class Jupytour {
 
   stop(): void {
     const { model, segment } = this;
-    const stop = segment && this.saved().find(saved => saved.segment === segment);
+    const layer = segment && model.getLayer(segment);
     this.scene.restoreMap();
     this.dispose();
     this.map.jumpTo(this.camera);
-    if (stop) {
-      this.map.jumpTo({ center: stop, zoom: stop.zoom!, bearing: stop.bearing ?? 0 });
+    if (layer) {
+      const { longitude: lng, latitude: lat, zoom, bearing = 0 } = layer.parameters as IStorySegmentLayer;
+      this.map.jumpTo({ center: { lng, lat }, zoom, bearing });
       const index = model.getSelectedStory().story!.storySegments!.indexOf(segment);
       const row = this.map.getContainer().querySelector(`.jgis-story-virtualizer-scroll [data-index="${index}"]`);
       // In a scrolling story, the scroll position decides which stop is the current one.
@@ -342,6 +346,8 @@ export class Jupytour {
     clearTimeout(this.fading);
     this.listeners.forEach(listener => listener.unsubscribe());
     this.model.sharedMetadataChanged.disconnect(this.showSaved, this);
+    this.model.sharedLayersChanged.disconnect(this.showSaved, this);
+    this.model.sharedModel.storyMapsChanged.disconnect(this.showSaved, this);
     this.tour.dispose();
     this.daylight.dispose();
     this.hideCredits();
@@ -361,7 +367,7 @@ export class Jupytour {
     }
     const stop = this.saved()[this.story];
     if (stop) {
-      return { ...stop, zoom: stop.zoom!, climb: climbFor(stop) };
+      return { ...stop, zoom: stop.zoom ?? RESUME_ZOOM, climb: climbFor(stop) };
     }
     const zoom = this.map.getZoom();
     const { lng, lat } = this.map.getCenter();
@@ -606,6 +612,10 @@ export class Jupytour {
   private showSaved(): void {
     const stops = this.saved();
     this.tray.showMine(stops);
+    this.tour.refresh();
+    if (this.tour.stop) {
+      this.tray.mark(this.tour.stop, this.tour.stops);
+    }
     const [first] = stops;
     // In a notebook, the stops of an open tour can come from the next cell.
     if (this.inNotebook && this.isEmpty && first && groundDistance(this.place, first) > RANGE) {
@@ -624,8 +634,15 @@ export class Jupytour {
       this.warn();
       return;
     }
+    const { segment } = places[index];
+    const layer = segment && this.model.getLayer(segment);
     savePlaces(this.model, places.toSpliced(index, 1));
-    this.message.show(`Removed ${name} from your tour.`, () => this.put(places[index], index));
+    this.message.show(`Removed ${name} from your tour.`, () => {
+      this.put(places[index], index);
+      if (layer) {
+        this.model.sharedModel.updateLayer(segment, layer);
+      }
+    });
   }
 
   private async editPlace(stop?: Stop): Promise<void> {

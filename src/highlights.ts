@@ -48,12 +48,16 @@ const STREETS = ['Street', 'Square'];
 
 const tiles = new Map<string, Promise<Highlight[]>>();
 
+export function usualZoom({ kind, lat }: Stop): number {
+  return (ZOOMS[kind] ?? CLOSE) + Math.log2(metresPerPixel(lat) / metresPerPixel(PARIS.lat));
+}
+
 // As close as the monument still fits, or its main part when it is a long wall.
 export function frame(stop: Stop, window: { clientWidth: number; clientHeight: number }): { center: Place; zoom: number } {
   if (stop.zoom !== undefined) {
     return { center: stop, zoom: stop.zoom };
   }
-  const usual = (ZOOMS[stop.kind] ?? CLOSE) + Math.log2(metresPerPixel(stop.lat) / metresPerPixel(PARIS.lat));
+  const usual = usualZoom(stop);
   const monument = monumentOf(stop);
   if (!monument) {
     return { center: stop, zoom: usual };
@@ -87,8 +91,8 @@ export function climbFor(stop: Stop): Climb | undefined {
     : undefined;
 }
 
-export function wayBack(stop?: Stop): string {
-  return stop?.segment ? 'Back to the story' : 'Back to the map';
+export function wayBack(isReading: boolean): string {
+  return isReading ? 'Back to the story' : 'Back to the map';
 }
 
 export function nameOf(title: string): string {

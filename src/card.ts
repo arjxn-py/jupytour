@@ -42,9 +42,11 @@ export class Card {
   private readonly node = element('visitCard');
   private readonly events: CardEvents;
   private readonly rendermime: IRenderMimeRegistry;
+  private readonly isReading: boolean;
   private stop?: Stop;
 
-  constructor(container: HTMLElement, rendermime: IRenderMimeRegistry, events: CardEvents) {
+  constructor(container: HTMLElement, rendermime: IRenderMimeRegistry, isReading: boolean, events: CardEvents) {
+    this.isReading = isReading;
     this.rendermime = rendermime;
     this.events = events;
     this.node.innerHTML = TEMPLATE;
@@ -126,14 +128,14 @@ export class Card {
   }
 
   set looking(looking: boolean) {
-    this.find('cardLook').textContent = looking ? wayBack(this.stop) : 'Stand here';
+    this.find('cardLook').textContent = looking ? wayBack(this.isReading) : 'Stand here';
   }
 
   private fill(stop: Stop, article?: Partial<Article>): void {
     const photo = this.find('cardPhoto') as HTMLAnchorElement;
     const link = this.find('article') as HTMLAnchorElement;
-    if (stop.segment) {
-      this.write(stop.text ?? '');
+    if (stop.segment && stop.text) {
+      this.write(stop.text);
     } else {
       this.find('cardText').textContent = stop.text ?? article?.text ?? '';
     }

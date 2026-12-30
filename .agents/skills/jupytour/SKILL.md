@@ -63,7 +63,7 @@ Every fact in a `text` comes from the articles you looked up or from the user. Y
 
 No command changes a tour that exists. Make it again:
 
-1. Read the map with `jupyterlab-ai-commands:get-file-info` and `{ "filePath": "<path>" }`. In its `content`, `metadata.jupytourPlaces` is the list of stops.
+1. Read the map with `jupyterlab-ai-commands:get-file-info` and `{ "filePath": "<path>" }`. In its `content`, `storySegments` in `stories` has the ids of the stops in order, and each id is in `layers`. There, `name` is the name, `parameters.content.markdown` is the text, and `parameters.jupytour` has the `title`, `kind` and `hour`. An older tour has its stops in `metadata.jupytourPlaces` instead.
 2. Run `jupytour:make-tour` with all the stops, including the ones that stay the same.
 
 This makes a second map and leaves the first one as it is, so tell the user which one is new. A stop without a `title` was added by hand and cannot be made again: say so before you leave it out.

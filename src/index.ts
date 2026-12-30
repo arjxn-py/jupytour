@@ -22,7 +22,7 @@ import logo from '../docs/logo.svg';
 import { icon } from './icon';
 import { Jupyter } from './jupyter';
 import type { Jupytour } from './jupytour';
-import { KEY, PARIS, isTour, storyStops } from './places';
+import { KEY, PARIS, isTour, newStory, storyStops } from './places';
 import { PLAN, findStops, type Plan } from './planner';
 import type { Imagery } from './scenery';
 import { skill } from './skill';
@@ -55,7 +55,7 @@ const NEW_MAP = {
   sources: {},
   stories: {},
   viewState: {},
-  layerTree: [],
+  layerTree: [] as string[],
   metadata: { [KEY]: '[]' },
   options: {
     mapAdapter: 'maplibre',
@@ -156,7 +156,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
       return button.accept;
     };
 
-    const start = async (widget: IJupyterGISWidget, resume: boolean, inView: boolean): Promise<void> => {
+    const start = async (
+      widget: IJupyterGISWidget,
+      resume: boolean,
+      inView: boolean,
+      isReading: boolean
+    ): Promise<void> => {
       const { model } = widget;
       const [{ Jupytour }, map, custom] = await Promise.all([
         import('./jupytour'),
@@ -183,6 +188,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         imagery: { ...IMAGERY, ...(custom?.get('imagery').composite as Partial<Imagery>) },
         resume,
         inView,
+        isReading,
         inNotebook,
         toggleJupyter:
           jupyter && !inNotebook ?
@@ -218,21 +224,22 @@ const plugin: JupyterFrontEndPlugin<void> = {
       }
     };
 
-    const open = async (widget: IJupyterGISWidget, resume = false): Promise<void> => {
+    const open = async (widget: IJupyterGISWidget, resume = false, isReading = false): Promise<void> => {
       const { model } = widget;
       if (starting.has(widget)) {
         return;
       }
       starting.add(widget);
+      refresh();
       try {
         await waitFor(widget, isAny);
         if (resume ? isTour(model) && isMapLibre(model) : isMapLibre(model) || (await switchRenderer(model))) {
           makeRoom();
-          const inView = resume && !Object.keys(model.getLayers()).length;
+          const inView = resume && Object.values(model.getLayers()).every(({ type }) => type === 'StorySegmentLayer');
           if (inView) {
             await hideJupyter(widget);
           }
-          await start(widget, resume, inView);
+          await start(widget, resume, inView, isReading);
         }
       } finally {
         starting.delete(widget);
@@ -302,9 +309,13 @@ const plugin: JupyterFrontEndPlugin<void> = {
       label: 'Stand here',
       isVisible: args => {
         const widget = withId(args);
-        return !!widget && !running.has(widget) && !isTour(widget.model) && storyStops(widget.model).length > 0;
+        if (!widget || running.has(widget) || starting.has(widget)) {
+          return false;
+        }
+        const segment = widget.model.getSelectedStorySegmentId();
+        return storyStops(widget.model).some(stop => stop.segment === segment);
       },
-      execute: args => open(withId(args)!)
+      execute: args => open(withId(args)!, false, true)
     });
 
     commands.addCommand(CREATE, {
@@ -335,7 +346,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         made.add(path);
         await openNew(path, {
           ...NEW_MAP,
-          metadata: { [KEY]: JSON.stringify(stops) },
+          ...newStory(plan.name, stops),
           options: { ...NEW_MAP.options, latitude, longitude, bearing: 0 }
         });
         return { path, stops: stops.map(({ name, kind }) => ({ name, kind })) };
@@ -355,6 +366,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       const button = new CommandToolbarButton({ commands, id: TOGGLE, label: 'Jupytour' });
       widget.toolbar.insertBefore('separator2', 'jupytour', button);
       widget.model.sharedModel.storyMapsChanged.connect(refresh);
+      widget.model.currentSegmentIndexChanged.connect(refresh);
       void waitFor(widget, isAny).then(map => {
         if (map) {
           const stand = new CommandToolbarButton({ commands, id: STAND, args: { id: widget.id } });

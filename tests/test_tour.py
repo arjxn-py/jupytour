@@ -76,7 +76,8 @@ def test_a_saved_tour_opens_at_its_first_stop(tour, tmp_path):
     tour.add("Agra Fort")
     tour.save(tmp_path / "agra.jGIS")
     saved = json.loads((tmp_path / "agra.jGIS").read_text())
-    names = [stop["name"] for stop in json.loads(saved["metadata"]["jupytourPlaces"])]
+    [story] = saved["stories"].values()
+    names = [saved["layers"][segment]["name"] for segment in story["storySegments"]]
     assert names == ["Taj Mahal", "Agra Fort"]
     assert saved["options"]["mapAdapter"] == "maplibre"
     assert saved["options"]["latitude"] == tour.stops[0].lat
