@@ -1404,7 +1404,7 @@
   font-size: var(--jp-ui-font-size2);
 }
 
-.jp-mod-story :is(.jp-Jupytour-chip, .jp-Jupytour-github, .jp-Jupytour-jupyter, .jp-Jupytour-tray, .jp-Jupytour-panels, .jp-Jupytour-leave, .jp-Jupytour-verdict, .jp-Jupytour-cardBody small) {
+.jp-mod-story :is(.jp-Jupytour-chip, .jp-Jupytour-github, .jp-Jupytour-jupyter, .jp-Jupytour-tray, .jp-Jupytour-panels, .jp-Jupytour-leave, .jp-Jupytour-close, .jp-Jupytour-verdict, .jp-Jupytour-cardBody small) {
   display: none;
 }
 
@@ -1417,11 +1417,11 @@
   max-height: 40cqh;
 }
 
-.jp-Jupytour-looking > .jp-mod-story .jp-mod-stop .jp-Jupytour-cardPhoto {
+.jp-Jupytour-looking > .jp-mod-story .jp-Jupytour-cardPhoto {
   display: block;
 }
 
-.jp-Jupytour-looking > .jp-mod-story .jp-mod-stop .jp-Jupytour-cardText {
+.jp-Jupytour-looking > .jp-mod-story .jp-Jupytour-cardText {
   display: block;
   max-height: calc(40cqh - 36px);
   overflow: auto;

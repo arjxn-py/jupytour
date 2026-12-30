@@ -39,11 +39,13 @@ const TEMPLATE = `
 
 export class Player {
   private readonly node = element('player');
+  private readonly isReading: boolean;
   private stop?: Stop;
   private isPaused = false;
   private isLooking = false;
 
-  constructor(container: HTMLElement, events: PlayerEvents) {
+  constructor(container: HTMLElement, isReading: boolean, events: PlayerEvents) {
+    this.isReading = isReading;
     this.node.innerHTML = TEMPLATE;
     this.node.role = 'region';
     this.node.ariaLabel = 'Tour';
@@ -121,7 +123,7 @@ export class Player {
   private label(): void {
     this.find('playerLook').textContent =
       this.isPaused ? 'Continue the tour'
-      : this.isLooking || this.stop?.segment ? wayBack(this.stop)
+      : this.isLooking || this.isReading ? wayBack(this.isReading)
       : 'Stand here';
   }
 
