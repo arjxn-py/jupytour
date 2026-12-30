@@ -24,6 +24,7 @@ import { People } from './people';
 import { Pin, element, sync } from './pin';
 import {
   BUILDINGS,
+  COARSER,
   LANDMARKS,
   NAMES,
   PEAKS,
@@ -140,7 +141,7 @@ export class Scene {
   private dragging = false;
   private flight = 0;
   private flying = 0;
-  private landing?: { place: Place; finestPhotos: number };
+  private landing?: { place: Place; finestPhotos: number; cruisingZoom: number; isCruising: boolean };
   private inset?: Inset;
   private horizon?: Horizon;
   private seen: Seen[] = [];
@@ -164,7 +165,7 @@ export class Scene {
       downloads: new Downloads(here),
       canRaise: events.canStand,
       isGlobe: events.isGlobe,
-      finestPhotos: () => this.landing?.finestPhotos ?? Infinity
+      finestPhotos: () => this.finestPhotos()
     });
     showLight(map, false);
     this.people = new People(this.view, place, this.heading.bearing, this.isBehind);
@@ -505,9 +506,23 @@ export class Scene {
     const { map } = this;
     const duration = flightTime(map.getCenter(), camera.center);
     map.flyTo({ ...camera, duration, easing: t => (1 - Math.cos(Math.PI * t)) / 2 });
-    this.landing = { place: camera.center, finestPhotos: preload(map, this.imagery, camera.center, camera.zoom) };
+    this.landing = {
+      place: camera.center,
+      finestPhotos: preload(map, this.imagery, camera.center, camera.zoom),
+      cruisingZoom: Math.max(map.getZoom(), camera.zoom) - COARSER,
+      isCruising: false
+    };
     map.once('moveend', () => (this.landing = undefined));
     return duration;
+  }
+
+  private finestPhotos(): number {
+    const { landing } = this;
+    if (!landing) {
+      return Infinity;
+    }
+    landing.isCruising ||= this.map.getZoom() <= landing.cruisingZoom;
+    return landing.isCruising ? landing.finestPhotos : Infinity;
   }
 
   private shade(): void {

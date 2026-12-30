@@ -90,7 +90,7 @@ const HILL_STEP = 4;
 const OSM_ATTRIBUTION =
   '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const IMAGERY_TILE = 256;
-const COARSER = 2;
+export const COARSER = 2;
 const SKIPPED = 3;
 // MapLibre cannot draw a photo on ground that is 14 zoom levels sharper, so close to the ground it needs the second one.
 const PLANET_ZOOMS = [3, 6];
