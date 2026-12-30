@@ -22,7 +22,8 @@ export function showCredits(container: HTMLElement, map: MapLibre): () => void {
       node.open = false;
     }
   };
-  map.getContainer().addEventListener('pointerdown', fold, true);
+  const uses = ['click', 'touchmove'];
+  uses.forEach(use => map.getContainer().addEventListener(use, fold, true));
   const write = () => {
     const { layers, terrain } = map.getStyle();
     const shown = layers.flatMap(layer =>
@@ -45,7 +46,7 @@ export function showCredits(container: HTMLElement, map: MapLibre): () => void {
   write();
   return () => {
     listeners.forEach(listener => listener.unsubscribe());
-    map.getContainer().removeEventListener('pointerdown', fold, true);
+    uses.forEach(use => map.getContainer().removeEventListener(use, fold, true));
     node.remove();
   };
 }
