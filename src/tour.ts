@@ -108,9 +108,9 @@ export class Tour {
     this.card.answer(question, answer, reason);
   }
 
-  open(source: Stops, index = 0): void {
+  open(source: Stops, index = 0, standing = false): void {
     this.play(false);
-    this.keepsStanding = false;
+    this.keepsStanding = standing;
     this.keep();
     this.source = source;
     this.stops = source();

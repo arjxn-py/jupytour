@@ -83,6 +83,8 @@ export class Jupytour {
   private readonly showPanels: () => void;
   private readonly stopped: () => void;
   private readonly inNotebook: boolean;
+  private readonly story: number;
+  private segment?: string;
   private readonly storageKey: string;
   readonly menus: Menus;
   private readonly heights: Heights;
@@ -142,6 +144,8 @@ export class Jupytour {
     model.setUIState({ leftPanelOpen: false, rightPanelOpen: false });
     this.showPanels = () => model.setUIState({ leftPanelOpen, rightPanelOpen });
     this.stopped = stopped;
+    this.story = this.storyIndex();
+    this.controls.classList.toggle('jp-mod-story', this.story >= 0);
     this.inNotebook = inNotebook;
     this.storageKey = `jupytour:${path}`;
     const isNew = !localStorage.getItem(this.storageKey);
@@ -199,7 +203,9 @@ export class Jupytour {
       isTouring: () => this.tour.isOpen,
       step: by => this.step(by),
       stand: (target, name = null, climb) => {
-        this.tour.pause();
+        if (this.story < 0) {
+          this.tour.pause();
+        }
         void this.standAt(target, name, climb);
       },
       open: (place, name) => void this.openAt(place, name),
@@ -219,6 +225,7 @@ export class Jupytour {
           this.showTitle();
         }
       },
+      leave: this.story < 0 ? undefined : () => this.stop(),
       look: looking => {
         this.lookNext &&= looking;
         this.tray.looking = looking;
@@ -240,10 +247,11 @@ export class Jupytour {
       opened: touring,
       visit: (stop, stops, standing) => {
         this.lookNext = false;
+        this.segment = stop.segment;
         this.hideTitle();
         this.tour.looking = this.scene.isLooking;
         this.tray.mark(stop, stops);
-        this.scene.visit(stop);
+        this.scene.visit(stop, standing ? () => this.lookFrom(stop) : undefined);
         this.prepare(stop);
         this.daylight.moveTo(stop);
         this.menus.showPlace(stop);
@@ -252,16 +260,18 @@ export class Jupytour {
         if (stops.some(other => this.isInRange(other) && !this.inSight.has(keyOf(other)))) {
           this.relight();
         }
-        if (standing) {
-          void this.scene.afterArrival(() => this.lookFrom(stop));
+      },
+      ended: () => {
+        this.hideTitle();
+        if (this.story >= 0) {
+          this.stop();
         }
       },
-      ended: () => this.hideTitle(),
       unfolded: () => {
         this.hideTitle();
         this.tray.showCurrent();
       },
-      look: stop => this.lookFrom(stop),
+      look: stop => (stop.segment ? this.stop() : this.lookFrom(stop)),
       goTo: destination => this.goTo(destination),
       closed: () => {
         this.hideTitle();
@@ -275,9 +285,7 @@ export class Jupytour {
     this.scene.satellite = this.menus.satellite = satellite;
     this.scene.entrance = this.menus.entrance = isStill() ? 'none' : 'rise';
     model.sharedMetadataChanged.connect(this.showSaved, this);
-    const current = this.storyIndex();
-    this.tray.isStory = current >= 0;
-    this.tray.isMine = this.tray.isStory || this.saved().length > 1;
+    this.tray.isMine = this.saved().length > 1;
     this.showSaved();
     this.connection = new Connection(
       serverSettings,
@@ -294,8 +302,8 @@ export class Jupytour {
     if (start.pitch !== undefined) {
       this.scene.look(undefined, 0, start.pitch);
     }
-    if (this.tray.isStory) {
-      this.tour.open(this.saved, current);
+    if (this.story >= 0) {
+      this.tour.open(this.saved, this.story, true);
     } else if (isNew && inView) {
       this.tray.welcome();
     } else if (isNew && this.camera.zoom! < CLOSE_ZOOM) {
@@ -304,13 +312,21 @@ export class Jupytour {
   }
 
   stop(): void {
-    const { stop } = this.tour;
+    const { model, segment } = this;
+    const stop = segment && this.saved().find(saved => saved.segment === segment);
     this.scene.restoreMap();
     this.dispose();
     this.map.jumpTo(this.camera);
-    if (stop?.segment) {
+    if (stop) {
       this.map.jumpTo({ center: stop, zoom: stop.zoom!, bearing: stop.bearing ?? 0 });
-      this.model.setCurrentSegmentIndex(this.model.getSelectedStory().story!.storySegments!.indexOf(stop.segment));
+      const index = model.getSelectedStory().story!.storySegments!.indexOf(segment);
+      const row = this.map.getContainer().querySelector(`.jgis-story-virtualizer-scroll [data-index="${index}"]`);
+      // In a scrolling story, the scroll position decides which stop is the current one.
+      if (row) {
+        row.scrollIntoView();
+      } else {
+        model.setCurrentSegmentIndex(index);
+      }
     }
   }
 
@@ -343,7 +359,7 @@ export class Jupytour {
     if (shared) {
       return { ...shared, name: null, zoom: RESUME_ZOOM };
     }
-    const stop = this.saved()[this.storyIndex()];
+    const stop = this.saved()[this.story];
     if (stop) {
       return { ...stop, zoom: stop.zoom!, climb: climbFor(stop) };
     }
