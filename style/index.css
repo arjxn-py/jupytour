@@ -69,13 +69,16 @@
     inset: min(0px, 50% - 22px);
   }
 
+  .jp-Jupytour-tray :is(.jp-Jupytour-star, .jp-Jupytour-edit)::before {
+    inset: -4px;
+  }
+
   .jp-Jupytour-menus label {
     min-height: 44px;
   }
 }
 
-.jp-Jupytour-tray .jp-mod-main,
-.jp-Jupytour-visitCard .jp-mod-main {
+:is(.jp-Jupytour-tray, .jp-Jupytour-visitCard, .jp-Jupytour-player) .jp-mod-main {
   border-color: transparent;
   color: var(--jp-ui-inverse-font-color1);
   background: var(--jp-brand-color1);
@@ -407,12 +410,18 @@
   font: var(--jp-ui-font-size1) / 1.45 var(--jp-ui-font-family);
 }
 
-.jgis-narrow .jp-Jupytour-menus {
+.jp-OutputArea .jgis-narrow .jp-Jupytour-menus {
   margin-top: 32px;
 }
 
+.jGIS-Mainview-Container:has(.jp-Jupytour-controls) .jgis-status-bar,
+.jGIS-Mainview-Container:has(.jp-Jupytour-controls):not(.jp-OutputArea *) .maplibregl-ctrl-group:has(> .maplibregl-ctrl-fullscreen),
+.jgis-narrow:has(.jp-Jupytour-controls):not(.jp-OutputArea *) .maplibregl-ctrl-scale {
+  display: none;
+}
+
 @container (height < 300px) {
-  .jgis-narrow .jp-Jupytour-menus {
+  .jp-OutputArea .jgis-narrow .jp-Jupytour-menus {
     margin: 4px 40px auto 130px;
   }
 }
@@ -593,6 +602,37 @@
   margin-top: 12px;
 }
 
+.jp-Jupytour-title {
+  align-self: center;
+  max-width: min(90cqw, 1000px);
+  color: #fff;
+  font-family: var(--jp-ui-font-family);
+  text-align: center;
+  text-shadow: 0 2px 6px rgb(5 12 24 / 0.6), 0 0 30px rgb(5 12 24 / 0.7);
+  visibility: hidden;
+  opacity: 0;
+  transition: 0.6s;
+}
+
+.jp-Jupytour-title.jp-mod-shown {
+  visibility: visible;
+  opacity: 1;
+}
+
+.jp-Jupytour-title h2 {
+  margin: 0;
+  font-size: clamp(28px, 5cqw, 72px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.jp-Jupytour-title p {
+  margin: 4px 0 8px;
+  font-size: clamp(15px, 1.8cqw, 26px);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
 .jp-Jupytour-bar {
   display: flex;
   align-items: end;
@@ -620,6 +660,7 @@
 .jp-Jupytour-message:not(:empty),
 .jp-Jupytour-tray,
 .jp-Jupytour-visitCard,
+.jp-Jupytour-player,
 .jp-Jupytour-heights {
   position: relative;
   max-height: calc(100cqh - 40px);
@@ -660,8 +701,17 @@
   font-size: inherit;
 }
 
-.jp-mod-welcoming .jp-Jupytour-tour {
+.jp-Jupytour-tour.jp-mod-main {
   order: -1;
+}
+
+.jp-Jupytour-choices .jp-Jupytour-tour {
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+
+.jp-Jupytour-tour svg {
+  margin: -4px 0 -4px -6px;
 }
 
 .jp-Jupytour-choices {
@@ -783,7 +833,7 @@
   aspect-ratio: 3 / 2;
   box-sizing: border-box;
   border-radius: 8px;
-  background: var(--jp-layout-color3) center / cover;
+  background: var(--jp-layout-color3) 50% 15% / cover;
 }
 
 .jp-Jupytour-photo svg {
@@ -868,7 +918,7 @@
 
 .jp-Jupytour-tray.jp-mod-touring {
   order: 1;
-  flex: 0 999 auto;
+  flex: 1 1 0;
   margin: 0;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -901,7 +951,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
-    width: min(330px, 100cqw - 20px);
+    width: min(280px, 100cqw - 20px);
   }
 
   .jp-Jupytour-path output {
@@ -993,7 +1043,7 @@
 
 .jp-Jupytour-credits {
   align-self: end;
-  margin-right: 42px;
+  margin-right: 10px;
   max-width: calc(100% - 160px);
   padding: 1px 6px;
   box-sizing: border-box;
@@ -1002,8 +1052,35 @@
   font: 10px/1.5 var(--jp-ui-font-family);
 }
 
+.jp-OutputArea .jp-Jupytour-credits {
+  margin-right: 42px;
+}
+
 .jp-Jupytour-credits:hover {
   background: #fff;
+}
+
+.jp-Jupytour-credits summary {
+  position: relative;
+  list-style: none;
+  font-size: 16px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.jp-Jupytour-credits summary::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+
+.jp-Jupytour-credits[open] summary {
+  display: none;
+}
+
+.jp-Jupytour-credits:not([open]) {
+  padding: 0 3px;
+  border-radius: 10px;
 }
 
 .jp-Jupytour-credits a {
@@ -1013,7 +1090,7 @@
 .jp-Jupytour-cardPhoto {
   flex: 1 1 150px;
   min-height: 130px;
-  background: var(--jp-layout-color3) center / cover;
+  background: var(--jp-layout-color3) 50% 15% / cover;
 }
 
 .jp-Jupytour-cardBody {
@@ -1050,7 +1127,7 @@
   color: var(--jp-content-link-color);
 }
 
-.jp-Jupytour-looking :is(.jp-Jupytour-story > :not(h2), .jp-Jupytour-cardPhoto, .jp-Jupytour-play) {
+.jp-Jupytour-looking :is(.jp-Jupytour-story > :not(h2), .jp-Jupytour-cardPhoto) {
   display: none;
 }
 
@@ -1089,15 +1166,169 @@
   gap: 8px;
 }
 
-.jp-Jupytour-steps {
-  display: flex;
+:not(.jp-Jupytour-looking) > .jp-Jupytour-controls > .jp-Jupytour-bar {
+  flex-wrap: wrap;
+}
+
+.jp-Jupytour-player {
+  --jp-Jupytour-width: min(780px, 100%);
+  order: 2;
+  width: var(--jp-Jupytour-width);
+  margin: 0 calc((100% - var(--jp-Jupytour-width)) / 2);
   align-items: center;
-  gap: 6px;
+  gap: 12px;
+  padding: 8px 10px 11px;
+}
+
+.jp-Jupytour-player > * {
+  flex: none;
+}
+
+.jp-Jupytour-player .jp-Jupytour-photo {
+  width: 60px;
+}
+
+.jp-Jupytour-player .jp-Jupytour-now {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.jp-Jupytour-now > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jp-Jupytour-now b {
+  font-size: var(--jp-ui-font-size2);
+  font-weight: 600;
+}
+
+.jp-Jupytour-now small {
+  color: var(--jp-ui-font-color2);
   font-variant-numeric: tabular-nums;
 }
 
-.jp-Jupytour-steps button {
-  padding-inline: 8px;
+.jp-Jupytour-panels {
+  display: flex;
+  gap: 6px;
+}
+
+.jp-Jupytour-panels [aria-pressed='true'],
+.jp-Jupytour-panels [aria-pressed='true']:hover {
+  color: var(--jp-layout-color1);
+  background: var(--jp-ui-font-color1);
+}
+
+.jp-Jupytour-steps {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.jp-Jupytour-player :is(.jp-Jupytour-steps button, .jp-Jupytour-leave) {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+}
+
+.jp-Jupytour-player .jp-Jupytour-play {
+  background: var(--jp-layout-color3);
+}
+
+.jp-Jupytour-steps :disabled {
+  opacity: 0.35;
+}
+
+.jp-Jupytour-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--jp-brand-color1);
+  transition: width 0.5s;
+}
+
+.jp-mod-paused :is(.jp-Jupytour-steps, .jp-Jupytour-panels),
+.jp-Jupytour-looking :is(.jp-mod-paused, .jp-mod-stop),
+.jp-Jupytour-looking .jp-Jupytour-player :is(.jp-Jupytour-photo, .jp-Jupytour-play, .jp-Jupytour-panels),
+.jp-mod-tour.jp-mod-details .jp-Jupytour-player .jp-Jupytour-photo,
+.jp-mod-stop :is(.jp-Jupytour-cardActions, .jp-Jupytour-close, .jp-Jupytour-story h2, .jp-Jupytour-unfold),
+.jp-mod-tour:not(.jp-mod-details) > .jp-Jupytour-visitCard,
+.jp-mod-tour:not(.jp-mod-list) > .jp-Jupytour-tray {
+  display: none;
+}
+
+.jp-Jupytour-bar.jp-mod-tour {
+  align-self: center;
+  gap: 0;
+  width: min(780px, 100% - 20px);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--jp-layout-color1);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.45);
+}
+
+.jp-mod-tour > * {
+  flex: 1 1 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.jp-mod-tour > .jp-Jupytour-tray {
+  display: grid;
+  padding-bottom: 0;
+}
+
+.jp-mod-details > .jp-Jupytour-player {
+  padding-left: 14px;
+}
+
+@container (width < 600px) {
+  .jp-Jupytour-player {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .jp-Jupytour-player .jp-Jupytour-now {
+    flex-basis: calc(100% - 96px);
+  }
+
+  .jp-mod-tour.jp-mod-details .jp-Jupytour-player .jp-Jupytour-now {
+    flex-basis: calc(100% - 44px);
+  }
+
+  .jp-Jupytour-looking .jp-Jupytour-player .jp-Jupytour-now,
+  .jp-Jupytour-player.jp-mod-paused .jp-Jupytour-now {
+    flex-basis: 0;
+  }
+
+  .jp-Jupytour-player > :is(.jp-Jupytour-steps, .jp-Jupytour-panels, .jp-Jupytour-playerLook) {
+    order: 1;
+  }
+
+  :is(.jp-Jupytour-looking .jp-Jupytour-player, .jp-Jupytour-player.jp-mod-paused) .jp-Jupytour-leave {
+    order: 2;
+  }
+
+  .jp-Jupytour-tray {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .jp-Jupytour-tray > :is(.jp-Jupytour-places, .jp-Jupytour-choices) {
+    grid-column: 1 / -1;
+  }
+}
+
+.jp-Jupytour-looking .jp-Jupytour-player {
+  flex: 0 1 460px;
+  margin: 0 0 0 auto;
 }
 
 .jp-Jupytour-previous svg {
@@ -1275,6 +1506,12 @@
   position: absolute;
   z-index: 0;
   animation: jp-Jupytour-appear 0.6s 1.6s both;
+  transition: opacity 0.6s;
+}
+
+.maplibregl-map:has(.jp-Jupytour-title.jp-mod-shown) .jp-Jupytour-horizon {
+  opacity: 0;
+  pointer-events: none;
 }
 
 @keyframes jp-Jupytour-appear {
@@ -1409,6 +1646,60 @@
 }
 
 @media (width < 760px) or (height < 500px) {
+  .jp-Jupytour-controls {
+    --jp-ui-font-size1: 12px;
+    --jp-ui-font-size2: 13px;
+    --jp-ui-font-size3: 15px;
+  }
+
+  .jp-Jupytour-menus {
+    gap: 6px;
+  }
+
+  .jp-Jupytour-menus > button {
+    height: 30px;
+    padding: 0 8px;
+  }
+
+  .jp-Jupytour-controls :is(.jp-Jupytour-choices, .jp-Jupytour-panels, .jp-Jupytour-cardActions) button,
+  .jp-Jupytour-player .jp-Jupytour-playerLook {
+    padding-block: 4px;
+  }
+
+  .jp-Jupytour-tray,
+  .jp-Jupytour-cardBody {
+    gap: 8px 10px;
+    padding: 8px 10px;
+  }
+
+  .jp-Jupytour-places {
+    --jp-Jupytour-tile: 76px;
+  }
+
+  .jp-Jupytour-player {
+    gap: 6px 8px;
+    padding: 6px 8px 9px;
+  }
+
+  .jp-Jupytour-player .jp-Jupytour-photo {
+    width: 44px;
+  }
+
+  .jp-Jupytour-player :is(.jp-Jupytour-steps button, .jp-Jupytour-leave) {
+    min-width: 30px;
+    height: 30px;
+  }
+
+  .jp-mod-stop .jp-Jupytour-cardPhoto {
+    flex-basis: 96px;
+    min-height: 96px;
+  }
+
+  .jp-Jupytour-sign {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+
   .jp-Jupytour-visitCard {
     flex-basis: 680px;
   }
@@ -1418,11 +1709,11 @@
     margin: 0;
   }
 
-  .jp-Jupytour-visitCard:not(.jp-mod-unfolded) .jp-Jupytour-story {
+  .jp-Jupytour-visitCard:not(.jp-mod-unfolded, .jp-mod-stop) .jp-Jupytour-story {
     flex-basis: 260px;
   }
 
-  .jp-Jupytour-visitCard:not(.jp-mod-unfolded) :is(small, .jp-Jupytour-article, .jp-Jupytour-cardPhoto) {
+  .jp-Jupytour-visitCard:not(.jp-mod-unfolded, .jp-mod-stop) :is(small, .jp-Jupytour-article, .jp-Jupytour-cardPhoto) {
     display: none;
   }
 
@@ -1435,18 +1726,18 @@
   }
 
   .jp-Jupytour-inset {
-    width: 130px;
-    height: 100px;
+    width: 104px;
+    height: 80px;
   }
 
   .jp-Jupytour-looking .jp-Jupytour-bar {
-    padding-left: 150px;
+    padding-left: 124px;
   }
 }
 
 @media (width < 760px) and (height >= 500px) {
   .jp-Jupytour-inset {
-    inset: 74px auto auto 10px;
+    inset: 50px auto auto 10px;
   }
 
   .jp-Jupytour-looking .jp-Jupytour-bar {
@@ -1456,9 +1747,9 @@
 
 @container (width < 600px) and (height >= 500px) {
   .jp-Jupytour-inset {
-    inset: 74px auto auto 10px;
-    width: 130px;
-    height: 100px;
+    inset: 50px auto auto 10px;
+    width: 104px;
+    height: 80px;
   }
 
   .jp-Jupytour-looking .jp-Jupytour-bar {
@@ -1468,7 +1759,6 @@
 
 @media (width < 760px) {
   .jp-Jupytour-credits {
-    max-width: calc(100% - 50px);
-    font-size: 8px;
+    max-width: calc(100% - 20px);
   }
 }

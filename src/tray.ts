@@ -3,6 +3,7 @@ import { addIcon, editIcon } from '@jupyterlab/ui-components';
 import type { Stop } from './highlights';
 import { icon } from './icon';
 import { element } from './pin';
+import { PLAY } from './player';
 import { KEEPS_PLACES, isSame } from './places';
 import { read, type Article } from './wikipedia';
 
@@ -71,6 +72,7 @@ export class Tray {
   private expanded = false;
   private isLooking = false;
   private isWelcoming = false;
+  private isPaused = false;
   isMine = false;
 
   constructor(container: HTMLElement, events: TrayEvents) {
@@ -117,8 +119,9 @@ export class Tray {
     this.node.classList.toggle('jp-mod-offline', !online);
   }
 
-  get listed(): ListedStop[] {
-    return this.highlights.slice(0, this.expanded ? undefined : FEW);
+  set paused(isPaused: boolean) {
+    this.isPaused = isPaused;
+    this.list();
   }
 
   welcome(): void {
@@ -138,11 +141,6 @@ export class Tray {
     const metres = Math.round(height);
     this.find('height').textContent =
       `${Math.abs(metres).toLocaleString('en')} m ${metres < 0 ? 'below' : 'above'} the sea`;
-  }
-
-  showTour(stops: number, isPaused: boolean): void {
-    this.find('tour').textContent = isPaused ? 'Back to the tour' : 'Take the tour';
-    this.find('tour').hidden = !isPaused && stops < 2;
   }
 
   showHighlights(highlights: ListedStop[], empty: Empty): void {
@@ -165,6 +163,10 @@ export class Tray {
     this.touring = stops;
     this.node.classList.toggle('jp-mod-touring', !!stop);
     this.list();
+    this.showCurrent();
+  }
+
+  showCurrent(): void {
     const list = this.find('stops');
     const tile = list.querySelector('[aria-current]')?.parentElement;
     if (tile) {
@@ -175,8 +177,6 @@ export class Tray {
   private label(): void {
     const { isWelcoming, isLooking } = this;
     this.node.classList.toggle('jp-mod-welcoming', isWelcoming);
-    this.find('tour').classList.toggle('jp-mod-main', isWelcoming);
-    this.find('look').classList.toggle('jp-mod-main', !isWelcoming);
     this.find('look').textContent =
       isWelcoming ? 'See the map'
       : isLooking ? 'Back to the map'
@@ -193,6 +193,13 @@ export class Tray {
     const { isMine, highlights } = this;
     const stops = this.touring.length > 1 ? this.touring : isMine ? this.mine : highlights;
     const articles = read(stops.map(({ title }) => title));
+    const { length } = isMine ? this.mine : highlights;
+    const tour = this.find('tour');
+    tour.innerHTML = `${PLAY} Tour ${length} ${isMine ? 'stops' : 'places'}`;
+    tour.hidden = this.isPaused || length < 2;
+    const isMain = !tour.hidden && (this.isWelcoming || !this.isLooking);
+    tour.classList.toggle('jp-mod-main', isMain);
+    this.find('look').classList.toggle('jp-mod-main', !isMain);
     this.find('around').ariaPressed = `${!isMine}`;
     this.find('mine').ariaPressed = `${isMine}`;
     this.find('places').ariaLabel = isMine ? 'My tour' : 'Places around you';

@@ -21,6 +21,7 @@ async function newTour(page) {
 const highlights = page => page.getByRole('region', { name: 'Places around you' }).getByRole('listitem');
 const myPlaces = page => page.getByRole('region', { name: 'My tour' }).getByRole('listitem');
 const card = page => page.locator('.jp-Jupytour-visitCard');
+const player = page => page.getByRole('region', { name: 'Tour', exact: true });
 const looking = page => page.locator('.jp-Jupytour-looking');
 
 test.beforeEach(async ({ page }) => {
@@ -29,13 +30,24 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('goes through the stops of a tour', async ({ page }) => {
-  await page.getByRole('button', { name: 'Take the tour' }).click();
-  await expect(card(page)).toContainText('Eiffel Tower');
-  await expect(card(page)).toContainText('1 of 8');
-  await page.getByRole('button', { name: 'Next stop' }).click();
-  await expect(card(page)).toContainText('2 of 8');
-  await page.getByRole('button', { name: 'Close' }).last().click();
+  await page.getByRole('button', { name: /^Tour \d+ places$/ }).click();
+  await expect(player(page)).toContainText('Eiffel Tower');
+  await expect(player(page)).toContainText('1 of');
   await expect(card(page)).toBeHidden();
+  await expect(highlights(page).first()).toBeHidden();
+  await page.getByRole('button', { name: 'Next stop' }).click();
+  await expect(player(page)).toContainText('2 of');
+  await player(page).getByRole('button', { name: 'Details' }).click();
+  await expect(card(page)).toBeVisible();
+  await player(page).getByRole('button', { name: 'List' }).click();
+  await expect(card(page)).toBeHidden();
+  await expect(highlights(page).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Leave the tour' }).click();
+  await page.getByRole('button', { name: 'Continue the tour' }).click();
+  await expect(player(page)).toContainText('2 of');
+  await page.getByRole('button', { name: 'Leave the tour' }).click();
+  await page.getByRole('button', { name: 'End the tour' }).click();
+  await expect(player(page)).toBeHidden();
 });
 
 test('looks around and comes back with Escape', async ({ page }) => {
@@ -55,7 +67,7 @@ test('goes to another city', async ({ page }) => {
 test('keeps my places in the map', async ({ page }) => {
   await page.getByRole('button', { name: 'My tour', exact: true }).click();
   await page.getByRole('button', { name: 'Add this spot' }).click();
-  await page.getByLabel('Name').fill('<b>My roof</b>');
+  await page.getByLabel('Name', { exact: true }).fill('<b>My roof</b>');
   await page.getByLabel('What should visitors know?').fill('Come at sunset.');
   await page.getByRole('dialog').getByRole('button').last().click();
   await expect(myPlaces(page)).toHaveCount(1);

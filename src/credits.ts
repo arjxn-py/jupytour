@@ -5,11 +5,24 @@ import { MODELS } from './monuments';
 import { element } from './pin';
 
 const sanitizer = new Sanitizer();
+const PHONE = '(width < 760px) or (height < 500px)';
 const MODEL_CREDIT = `<a href="${MODELS}" target="_blank">3D models</a>`;
 
 export function showCredits(container: HTMLElement, map: MapLibre): () => void {
-  const node = element('credits');
+  const node = document.createElement('details');
+  const text = element('creditsText');
+  node.className = 'jp-Jupytour-credits';
+  node.innerHTML = '<summary title="Map credits" aria-label="Map credits">ⓘ</summary>';
+  node.open = true;
+  node.append(text);
   container.append(node);
+  // The map providers want their names to be seen first, so they fold away when someone uses the map.
+  const fold = ({ target }: Event) => {
+    if (matchMedia(PHONE).matches && !node.contains(target as Node)) {
+      node.open = false;
+    }
+  };
+  map.getContainer().addEventListener('pointerdown', fold, true);
   const write = () => {
     const { layers, terrain } = map.getStyle();
     const shown = layers.flatMap(layer =>
@@ -19,7 +32,7 @@ export function showCredits(container: HTMLElement, map: MapLibre): () => void {
       const { attribution } = (id && map.getSource(id)) || {};
       return attribution ? [sanitizer.sanitize(attribution)] : [];
     });
-    node.innerHTML = [...new Set(credits), MODEL_CREDIT].join(' | ');
+    text.innerHTML = [...new Set(credits), MODEL_CREDIT].join(' | ');
   };
   const listeners = [
     map.on('styledata', write),
@@ -32,6 +45,7 @@ export function showCredits(container: HTMLElement, map: MapLibre): () => void {
   write();
   return () => {
     listeners.forEach(listener => listener.unsubscribe());
+    map.getContainer().removeEventListener('pointerdown', fold, true);
     node.remove();
   };
 }

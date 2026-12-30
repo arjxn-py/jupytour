@@ -21,6 +21,7 @@ import type { Stop } from './highlights';
 import { MONUMENTS, monumentOf, monumentsLoaded, type Monument } from './monuments';
 import { towards, type Air, type Sun } from './sun';
 import { EARTH_RADIUS, groundDistance, moved, project, WORLD, type Place } from './terrain';
+import { Year } from './year';
 
 const RANGE = 15_000;
 const MIN_ZOOM = 12;
@@ -90,6 +91,7 @@ export class Models {
     onRemove: () => this.renderer.dispose(),
     render: (_, { defaultProjectionData }) => this.render(defaultProjectionData.fallbackMatrix)
   };
+  readonly year: Year;
   private readonly map: MapLibre;
   private readonly downloads: Downloads;
   private readonly camera = new Camera();
@@ -104,6 +106,7 @@ export class Models {
 
   constructor(map: MapLibre, downloads: Downloads) {
     this.map = map;
+    this.year = new Year(map);
     this.downloads = downloads;
   }
 
@@ -197,6 +200,7 @@ export class Models {
   }
 
   private render(flat: ArrayLike<number>): void {
+    this.year.render(this.renderer);
     const { lat } = this.map.getCenter();
     for (const monument of this.near()) {
       const model = this.models.get(monument);

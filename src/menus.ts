@@ -14,6 +14,7 @@ export interface MenuEvents extends CompanyEvents {
   showSatellite(shown: boolean): void;
   showSight(shown: boolean): void;
   showEntrance(entrance: Entrance): void;
+  showTitles(shown: boolean): void;
   toggleJupyter?(): void;
 }
 
@@ -47,6 +48,7 @@ const TEMPLATE = `
     <label><input type="checkbox" class="jp-Jupytour-sight" /> Show only what I can see</label>
     <label><input type="checkbox" class="jp-Jupytour-satellite" /> Satellite photos</label>
     <label>Monuments <span class="jp-Jupytour-select"><select class="jp-Jupytour-text jp-Jupytour-entrance">${ENTRANCE_OPTIONS.join('')}</select>${caretDownEmptyIcon.svgstr}</span></label>
+    <label><input type="checkbox" class="jp-Jupytour-titles" /> Big names and years on tours</label>
   </section>
   <button type="button" class="jp-Jupytour-keys" title="Keyboard">${keyboardIcon.svgstr}</button>
   <section class="jp-Jupytour-menu" popover autofocus tabindex="-1" data-lm-suppress-shortcuts aria-label="Keyboard">
@@ -105,6 +107,8 @@ export class Menus {
     sight.onchange = () => events.showSight(sight.checked);
     const entrance = this.find<HTMLSelectElement>('entrance');
     entrance.onchange = () => events.showEntrance(entrance.value as Entrance);
+    const titles = this.find<HTMLInputElement>('titles');
+    titles.onchange = () => events.showTitles(titles.checked);
     this.find('github').onclick = () => window.open(REPOSITORY, '_blank', 'noopener');
     this.find('jupyter').hidden = !events.toggleJupyter;
     this.find('jupyter').onclick = () => events.toggleJupyter?.();

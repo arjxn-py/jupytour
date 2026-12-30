@@ -108,6 +108,7 @@ export interface SceneEvents {
   turn(): void;
   removeNote(id: string): void;
   look(looking: boolean): void;
+  arrive(stop: Stop): void;
   lookAround(): void;
 }
 
@@ -387,6 +388,10 @@ export class Scene {
     this.models.entrance = entrance;
   }
 
+  set year(year: number | undefined) {
+    this.models.year.show(year);
+  }
+
   set satellite(shown: boolean) {
     showSatellite(this.map, shown);
   }
@@ -461,7 +466,11 @@ export class Scene {
       this.setLooking(false);
     }
     const flight = ++this.flight;
-    const arrive = this.models.goTo(stop);
+    const enter = this.models.goTo(stop);
+    const arrive = () => {
+      enter();
+      this.events.arrive(stop);
+    };
     map.setCenterClampedToGround(true);
     const camera = {
       ...frame(stop, map.getContainer()),
@@ -517,6 +526,7 @@ export class Scene {
       showNames(this.map, !looking);
     }
     this.looking = looking;
+    this.models.year.isInSky = looking;
     this.shade();
     this.held.clear();
     this.walking = false;
