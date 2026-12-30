@@ -4,6 +4,7 @@ import type { ServerConnection } from '@jupyterlab/services';
 import type { CameraOptions, Map as MapLibre } from 'maplibre-gl';
 
 import { BUILT_RANGE } from './buildings';
+import { Compass } from './compass';
 import { Connection } from './connection';
 import { showCredits } from './credits';
 import { Daylight } from './daylight';
@@ -147,7 +148,12 @@ export class Jupytour {
     this.placeName = start.name;
 
     const bar = element('bar');
-    this.controls.append(this.title, bar);
+    this.controls.append(this.title);
+    const compass = new Compass(this.controls, {
+      faceNorth: () => void this.scene.faceNorth(),
+      flatten: flat => void this.scene.flatten(flat)
+    });
+    this.controls.append(bar);
     map.getContainer().append(this.controls);
     this.listeners.push(stayAboveToasts(this.controls));
     this.heights = new Heights(bar, {
@@ -180,6 +186,9 @@ export class Jupytour {
       },
       toggleJupyter
     });
+    const showBearing = () => (compass.bearing = map.getBearing());
+    showBearing();
+    this.listeners.push(map.on('rotate', showBearing));
 
     const satellite = !hasImagery(map);
     this.scene = new Scene(map, start, imagery, {

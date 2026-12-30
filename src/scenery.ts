@@ -306,7 +306,7 @@ export function showSun(map: MapLibre, { bearing, altitude }: Sun, air: Air): vo
     'fog-ground-blend': 0.75,
     'horizon-fog-blend': 0.6,
     'sky-horizon-blend': 0.7,
-    'atmosphere-blend': 0
+    'atmosphere-blend': 0.8
   });
   const step = direction - (direction % HILL_STEP);
   if (map.getPaintProperty(SHADE, 'hillshade-illumination-direction') !== step) {
@@ -387,6 +387,7 @@ export interface SceneryOptions {
   downloads: Downloads;
   canRaise(): boolean;
   isGlobe(): boolean;
+  isFlat(): boolean;
   finestPhotos(): number;
 }
 
@@ -394,7 +395,7 @@ export function addScenery(
   { map, layer }: View,
   models: Models,
   sky: Sky,
-  { imagery, downloads, canRaise, isGlobe, finestPhotos }: SceneryOptions
+  { imagery, downloads, canRaise, isGlobe, isFlat, finestPhotos }: SceneryOptions
 ): () => void {
   const restoreBuildings = restyleBuildings(map, OSM, downloads);
   const before = { glyphs: map.getGlyphs(), sky: map.getSky(), light: map.getLight(), terrain: map.getTerrain() };
@@ -412,7 +413,7 @@ export function addScenery(
       map.setProjection({ type });
     }
   };
-  const flatten = () => bend(isGlobe() && map.getZoom() < FLAT_ZOOM);
+  const flatten = () => bend((isGlobe() || !isFlat()) && map.getZoom() < FLAT_ZOOM);
   let look: Look | undefined;
   const decorate = () => {
     const here = lookAt(map.getCenter());
@@ -494,7 +495,7 @@ export function addScenery(
     map.on('terrain', ground),
     map.on('styledata', settle),
     map.on('move', decorate),
-    map.on('zoom', flatten),
+    map.on('move', flatten),
     map.on('projectiontransition', flatten)
   ];
 
