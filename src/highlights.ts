@@ -8,6 +8,9 @@ export interface Stop extends Place {
   title?: string;
   text?: string;
   year?: number;
+  photo?: string;
+  zoom?: number;
+  segment?: string;
   bearing?: number;
   hour?: number;
 }
@@ -47,6 +50,9 @@ const tiles = new Map<string, Promise<Highlight[]>>();
 
 // As close as the monument still fits, or its main part when it is a long wall.
 export function frame(stop: Stop, window: { clientWidth: number; clientHeight: number }): { center: Place; zoom: number } {
+  if (stop.zoom !== undefined) {
+    return { center: stop, zoom: stop.zoom };
+  }
   const usual = (ZOOMS[stop.kind] ?? CLOSE) + Math.log2(metresPerPixel(stop.lat) / metresPerPixel(PARIS.lat));
   const monument = monumentOf(stop);
   if (!monument) {

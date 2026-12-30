@@ -1,5 +1,6 @@
 import type { IJupyterGISModel } from '@jupytergis/schema';
 import { Clipboard } from '@jupyterlab/apputils';
+import type { IRenderMimeRegistry } from '@jupyterlab/rendermime';
 import type { ServerConnection } from '@jupyterlab/services';
 import type { CameraOptions, Map as MapLibre } from 'maplibre-gl';
 
@@ -59,6 +60,7 @@ export interface JupytourOptions {
   map: MapLibre;
   model: IJupyterGISModel;
   path: string;
+  rendermime: IRenderMimeRegistry;
   serverSettings: ServerConnection.ISettings;
   imagery: Imagery;
   resume: boolean;
@@ -118,7 +120,7 @@ export class Jupytour {
   private readonly title = element('title');
 
   constructor(options: JupytourOptions) {
-    const { map, model, path, serverSettings, imagery, resume, inView, inNotebook, toggleJupyter, touring, stopped } = options;
+    const { map, model, path, rendermime, serverSettings, imagery, resume, inView, inNotebook, toggleJupyter, touring, stopped } = options;
     this.map = map;
     this.model = model;
     this.camera = {
@@ -234,7 +236,7 @@ export class Jupytour {
     });
     this.daylight = new Daylight(this.heights.node, sun => (this.scene.sun = sun), start.hour);
     this.daylight.moveTo(start);
-    this.tour = new Tour(bar, {
+    this.tour = new Tour(bar, rendermime, {
       opened: touring,
       visit: (stop, stops) => {
         this.lookNext = false;
@@ -270,7 +272,9 @@ export class Jupytour {
     this.scene.satellite = this.menus.satellite = satellite;
     this.scene.entrance = this.menus.entrance = isStill() ? 'none' : 'rise';
     model.sharedMetadataChanged.connect(this.showSaved, this);
-    this.tray.isMine = this.saved().length > 1;
+    const current = this.storyIndex();
+    this.tray.isStory = current >= 0;
+    this.tray.isMine = this.tray.isStory || this.saved().length > 1;
     this.showSaved();
     this.connection = new Connection(
       serverSettings,
@@ -287,7 +291,9 @@ export class Jupytour {
     if (start.pitch !== undefined) {
       this.scene.look(undefined, 0, start.pitch);
     }
-    if (isNew && inView) {
+    if (this.tray.isStory) {
+      this.tour.open(this.saved, current);
+    } else if (isNew && inView) {
       this.tray.welcome();
     } else if (isNew && this.camera.zoom! < CLOSE_ZOOM) {
       this.message.show('Your map was zoomed out, so this starts at a famous place. To stand on your own map, zoom in first.');
@@ -295,9 +301,19 @@ export class Jupytour {
   }
 
   stop(): void {
+    const { stop } = this.tour;
     this.scene.restoreMap();
     this.dispose();
     this.map.jumpTo(this.camera);
+    if (stop?.segment) {
+      this.map.jumpTo({ center: stop, zoom: stop.zoom!, bearing: stop.bearing ?? 0 });
+      this.model.setCurrentSegmentIndex(this.model.getSelectedStory().story!.storySegments!.indexOf(stop.segment));
+    }
+  }
+
+  private storyIndex(): number {
+    const segment = this.model.getSelectedStorySegmentId();
+    return this.saved().findIndex(stop => stop.segment && stop.segment === segment);
   }
 
   private dispose(): void {
@@ -323,6 +339,10 @@ export class Jupytour {
     const shared = inView && takeSharedView();
     if (shared) {
       return { ...shared, name: null, zoom: RESUME_ZOOM };
+    }
+    const stop = this.saved()[this.storyIndex()];
+    if (stop) {
+      return { ...stop, zoom: stop.zoom!, climb: climbFor(stop) };
     }
     const zoom = this.map.getZoom();
     const { lng, lat } = this.map.getCenter();

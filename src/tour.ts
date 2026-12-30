@@ -1,3 +1,5 @@
+import type { IRenderMimeRegistry } from '@jupyterlab/rendermime';
+
 import { Card } from './card';
 import type { Stop } from './highlights';
 import { isSame, type Destination } from './places';
@@ -30,14 +32,14 @@ export class Tour {
   panel?: Panel;
   private isLooking = false;
 
-  constructor(container: HTMLElement, events: TourEvents) {
+  constructor(container: HTMLElement, rendermime: IRenderMimeRegistry, events: TourEvents) {
     this.container = container;
     this.events = events;
     const look = () => {
       this.play(false);
       events.look(this.stops[this.index]);
     };
-    this.card = new Card(container, {
+    this.card = new Card(container, rendermime, {
       again: () => {
         this.step(1);
         this.player.focus();
