@@ -134,8 +134,8 @@ export class Card {
   private fill(stop: Stop, article?: Partial<Article>): void {
     const photo = this.find('cardPhoto') as HTMLAnchorElement;
     const link = this.find('article') as HTMLAnchorElement;
-    if (stop.segment) {
-      this.write(stop.text ?? '');
+    if (stop.segment && stop.text) {
+      this.write(stop.text);
     } else {
       this.find('cardText').textContent = stop.text ?? article?.text ?? '';
     }

@@ -123,6 +123,19 @@ export class Tour {
     this.focus();
   }
 
+  // Someone changed the stops, here or in the story.
+  refresh(): void {
+    const { stop } = this;
+    const stops = this.source();
+    const index = stops.findIndex(other => !!stop && isSame(other, stop));
+    if (stop?.segment && index >= 0) {
+      this.stops = stops;
+      this.index = index;
+      this.card.show(this.stops[index], !this.isTouring);
+      this.showPlayer();
+    }
+  }
+
   goTo(stop: Stop): boolean {
     const index = this.stops.findIndex(other => isSame(other, stop));
     if (index >= 0) {

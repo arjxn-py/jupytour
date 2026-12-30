@@ -22,7 +22,7 @@ import logo from '../docs/logo.svg';
 import { icon } from './icon';
 import { Jupyter } from './jupyter';
 import type { Jupytour } from './jupytour';
-import { KEY, PARIS, isTour, storyStops } from './places';
+import { KEY, PARIS, isTour, newStory, storyStops } from './places';
 import { PLAN, findStops, type Plan } from './planner';
 import type { Imagery } from './scenery';
 import { skill } from './skill';
@@ -55,7 +55,7 @@ const NEW_MAP = {
   sources: {},
   stories: {},
   viewState: {},
-  layerTree: [],
+  layerTree: [] as string[],
   metadata: { [KEY]: '[]' },
   options: {
     mapAdapter: 'maplibre',
@@ -230,11 +230,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
         return;
       }
       starting.add(widget);
+      refresh();
       try {
         await waitFor(widget, isAny);
         if (resume ? isTour(model) && isMapLibre(model) : isMapLibre(model) || (await switchRenderer(model))) {
           makeRoom();
-          const inView = resume && !Object.keys(model.getLayers()).length;
+          const inView = resume && Object.values(model.getLayers()).every(({ type }) => type === 'StorySegmentLayer');
           if (inView) {
             await hideJupyter(widget);
           }
@@ -308,7 +309,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       label: 'Stand here',
       isVisible: args => {
         const widget = withId(args);
-        if (!widget || running.has(widget) || isTour(widget.model)) {
+        if (!widget || running.has(widget) || starting.has(widget)) {
           return false;
         }
         const segment = widget.model.getSelectedStorySegmentId();
@@ -345,7 +346,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         made.add(path);
         await openNew(path, {
           ...NEW_MAP,
-          metadata: { [KEY]: JSON.stringify(stops) },
+          ...newStory(plan.name, stops),
           options: { ...NEW_MAP.options, latitude, longitude, bearing: 0 }
         });
         return { path, stops: stops.map(({ name, kind }) => ({ name, kind })) };

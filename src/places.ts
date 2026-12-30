@@ -1,7 +1,8 @@
-import type { IJupyterGISModel, IStorySegmentLayer } from '@jupytergis/schema';
+import type { IJGISLayer, IJGISStoryMap, IJupyterGISModel, IStorySegmentLayer } from '@jupytergis/schema';
 import { PageConfig } from '@jupyterlab/coreutils';
+import { UUID } from '@lumino/coreutils';
 
-import type { Stop } from './highlights';
+import { usualZoom, type Stop } from './highlights';
 import { RANGE, groundDistance, type Place } from './terrain';
 
 export type Destination = Place & { name: string; zoom: number; bearing?: number };
@@ -40,11 +41,16 @@ export function destinationAt(place: Place): Destination | undefined {
 
 export const KEEPS_PLACES = !PageConfig.getOption('contentsStorageDrivers').includes('memoryStorageDriver');
 
-// A map with this key is a tour, and starts as one.
+// A map with this key is a tour, and starts as one. Its stops are in the story, but older tours have them here.
 export const KEY = 'jupytourPlaces';
 
+const NEW_STORY: IJGISStoryMap = { title: 'My tour', storyType: 'guided', overlayContentWidth: '100%' };
+
+// The parts of a stop that a story has no field for.
+type Segment = IStorySegmentLayer & { jupytour?: Pick<Stop, 'kind' | 'title' | 'year' | 'hour' | 'zoom'> };
+
 export function isSame(a: Stop, b: Stop): boolean {
-  return a.name === b.name && a.lng === b.lng;
+  return a.segment && b.segment ? a.segment === b.segment : a.name === b.name && a.lng === b.lng;
 }
 
 function isStop(value: unknown): value is Stop {
@@ -55,32 +61,97 @@ function isStop(value: unknown): value is Stop {
 export function storyStops(model: IJupyterGISModel): Stop[] {
   return (model.getSelectedStory().story?.storySegments ?? []).flatMap(segment => {
     const layer = model.getLayer(segment);
-    const { latitude: lat, longitude: lng, zoom, bearing, content } = (layer?.parameters ?? {}) as IStorySegmentLayer;
+    const { latitude: lat, longitude: lng, zoom, bearing, content, jupytour } = (layer?.parameters ?? {}) as Segment;
     if (!layer || content?.contentMode === 'markdown') {
       return [];
     }
-    return [{ name: layer.name, kind: 'Story', lng, lat, zoom, bearing, text: content?.markdown, photo: content?.image, segment }];
+    return [
+      {
+        kind: 'Story',
+        ...jupytour,
+        name: layer.name,
+        lng,
+        lat,
+        bearing,
+        // Jupytour fits a stop to the screen, unless someone chose the zoom in the story.
+        zoom: zoom === jupytour?.zoom ? undefined : zoom,
+        text: content?.markdown || undefined,
+        photo: content?.image || undefined,
+        segment
+      }
+    ];
   });
 }
 
 export function savedPlaces(model: IJupyterGISModel): Stop[] {
-  const { sharedModel } = model;
-  if (!isTour(model)) {
-    return storyStops(model);
-  }
   try {
-    const saved: unknown = JSON.parse(sharedModel.metadata[KEY] || '[]');
-    return Array.isArray(saved) ? saved.filter(isStop) : [];
+    const saved: unknown = JSON.parse(model.sharedModel.metadata[KEY] || '[]');
+    if (Array.isArray(saved) && saved.length) {
+      return saved.filter(isStop);
+    }
   } catch (error) {
     console.error('The saved places in this map are damaged.', error);
-    return [];
   }
+  return storyStops(model);
 }
 
 export function isTour({ sharedModel }: IJupyterGISModel): boolean {
   return KEY in sharedModel.metadata;
 }
 
-export function savePlaces({ sharedModel }: IJupyterGISModel, places: Stop[]): void {
-  sharedModel.metadata = { ...sharedModel.metadata, [KEY]: JSON.stringify(places) };
+function toLayer(stop: Stop, before?: IJGISLayer): IJGISLayer {
+  const { name, kind, title, year, hour, lng: longitude, lat: latitude, bearing, text = '' } = stop;
+  const old = before?.parameters as Segment | undefined;
+  const zoom = stop.zoom ?? old?.zoom ?? usualZoom(stop);
+  const parameters = {
+    pitch: 58,
+    transition: { type: 'smooth', time: 3 },
+    ...old,
+    longitude,
+    latitude,
+    bearing,
+    zoom,
+    content: { contentMode: 'map', ...old?.content, markdown: text },
+    jupytour: { kind, title, year, hour, zoom: stop.zoom === undefined ? zoom : undefined }
+  };
+  // Empty fields would come back as null, and JSON leaves them out.
+  return JSON.parse(JSON.stringify({ type: 'StorySegmentLayer', visible: true, ...before, name, parameters }));
+}
+
+export function newStory(title: string, stops: Stop[]) {
+  const layers = Object.fromEntries(stops.map(stop => [UUID.uuid4(), toLayer(stop)]));
+  const storySegments = Object.keys(layers);
+  return { layers, layerTree: storySegments, stories: { [UUID.uuid4()]: { ...NEW_STORY, title, storySegments } } };
+}
+
+export function savePlaces(model: IJupyterGISModel, places: Stop[]): void {
+  const { sharedModel } = model;
+  const before = savedPlaces(model);
+  const stops = places.map(place => ({ ...place, segment: place.segment ?? UUID.uuid4() }));
+  const ids = stops.map(({ segment }) => segment);
+  sharedModel.transact(() => {
+    for (const { segment } of before) {
+      if (segment && !ids.includes(segment)) {
+        model.removeLayer(segment);
+      }
+    }
+    for (const stop of stops) {
+      const layer = model.getLayer(stop.segment);
+      if (!layer) {
+        model.addLayer(stop.segment, toLayer(stop));
+      } else if (JSON.stringify(stop) !== JSON.stringify(before.find(({ segment }) => segment === stop.segment))) {
+        sharedModel.updateLayer(stop.segment, toLayer(stop, layer));
+      }
+    }
+    const { storyId, story } = model.getSelectedStory();
+    const rest = [...ids];
+    // Slides with only text are not stops, so they stay where they are.
+    const storySegments = (story?.storySegments ?? [])
+      .flatMap(id => (ids.includes(id) ? rest.splice(0, 1) : [id]))
+      .concat(rest);
+    sharedModel.updateStoryMap(storyId || UUID.uuid4(), { ...(story ?? NEW_STORY), storySegments });
+    if (!story || isTour(model)) {
+      sharedModel.metadata = { ...sharedModel.metadata, [KEY]: '[]' };
+    }
+  });
 }

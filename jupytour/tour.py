@@ -2,15 +2,18 @@ import json
 import re
 from functools import cache
 from pathlib import Path
+from uuid import uuid4
 
 import requests
 from jupyter_ydoc import ydocs
 from jupytergis_lab import GISDocument
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 from .terrain import MAX_LATITUDE
 
 KEY = "jupytourPlaces"
+ZOOM = 15
+PITCH = 58
 PARIS = {"latitude": 48.85259, "longitude": 2.30333, "zoom": 14, "bearing": 313}
 WIKIPEDIA = "https://en.wikipedia.org/w/api.php"
 # Wikipedia turns away programs that do not give a name.
@@ -28,6 +31,7 @@ class Stop(BaseModel):
     text: str | None = None
     bearing: float | None = None
     hour: float | None = Field(None, ge=0, le=1)
+    _segment: str | None = PrivateAttr(None)
 
 
 class Tour(GISDocument):
@@ -38,7 +42,7 @@ class Tour(GISDocument):
     """
 
     def __init__(self, path: str | Path | None = None):
-        view = {} if path else {**PARIS, "pitch": 58}
+        view = {} if path else {**PARIS, "pitch": PITCH}
         super().__init__(path, map_adapter="maplibre", **view)
         if not path:
             self.stops = []
@@ -47,7 +51,14 @@ class Tour(GISDocument):
     def stops(self) -> tuple[Stop, ...]:
         """The stops in the order of the visit. Assign a new list to change them."""
         self._assert_is_ready()
-        return tuple(Stop(**stop) for stop in json.loads(self._metadata.get(KEY, "[]")))
+        # Older tours do not have a story.
+        if old := json.loads(self._metadata.get(KEY, "[]")):
+            return tuple(Stop(**stop) for stop in old)
+        return tuple(
+            _to_stop(segment, self._layers[segment])
+            for segment in self._segments
+            if self._is_stop(segment)
+        )
 
     @stops.setter
     def stops(self, stops) -> None:
@@ -55,9 +66,36 @@ class Tour(GISDocument):
         if stops and not self.stops:
             view = {"latitude": stops[0].lat, "longitude": stops[0].lng}
             self._options.update({**view, "zoom": 14, "bearing": 0, "extent": None})
-        self._metadata[KEY] = json.dumps(
-            [stop.model_dump(exclude_none=True) for stop in stops]
-        )
+        segments = []
+        for stop in stops:
+            known = stop._segment and stop._segment not in segments
+            segments.append(stop._segment if known else str(uuid4()))
+        for segment in [stop._segment for stop in self.stops]:
+            if segment and segment not in segments:
+                self.remove_layer(segment)
+                tree = self._layerTree.to_py()
+                if segment in tree:
+                    del self._layerTree[tree.index(segment)]
+        rest = iter(segments)
+        # Slides with only text are not stops, so they stay where they are.
+        order = [next(rest) if slide in segments else slide for slide in self._segments]
+        for segment, stop in zip(segments, stops):
+            if segment not in self._layers:
+                self._layerTree.append(segment)
+            self._layers[segment] = _to_layer(stop, self._layers.get(segment))
+        if stops:
+            story = self.story or self.create_story("My tour")
+            story.storySegments = [*order, *rest]
+        self._metadata[KEY] = "[]"
+
+    @property
+    def _segments(self) -> list[str]:
+        segments = (self.story and self.story.storySegments) or []
+        return [segment for segment in segments if segment in self._layers]
+
+    def _is_stop(self, segment: str) -> bool:
+        content = self._layers[segment]["parameters"].get("content") or {}
+        return content.get("contentMode") != "markdown"
 
     def add(
         self,
@@ -89,7 +127,7 @@ class Tour(GISDocument):
             **{**place, "kind": kind or place["kind"]}, text=text, bearing=bearing, hour=hour
         )
         self.stops = [*self.stops, stop]
-        return stop
+        return self.stops[-1]
 
     def save(self, path: str | Path) -> None:
         """Write the tour to a .jGIS file, which opens in JupyterLab."""
@@ -97,6 +135,55 @@ class Tour(GISDocument):
         if path.suffix.lower() != ".jgis":
             raise ValueError("The name of a tour ends with .jGIS")
         path.write_text(ydocs["jgis"](self.ydoc).get(), encoding="utf-8")
+
+
+def _to_stop(segment: str, layer: dict) -> Stop:
+    parameters = layer["parameters"]
+    ours = dict(parameters.get("jupytour") or {})
+    if ours.pop("zoom", None) != parameters["zoom"]:
+        ours["zoom"] = parameters["zoom"]
+    stop = Stop(
+        **{
+            "kind": "Story",
+            **ours,
+            "name": layer["name"],
+            "lng": parameters["longitude"],
+            "lat": parameters["latitude"],
+            "text": (parameters.get("content") or {}).get("markdown") or None,
+            "bearing": parameters.get("bearing"),
+        }
+    )
+    stop._segment = segment
+    return stop
+
+
+def _to_layer(stop: Stop, before: dict | None) -> dict:
+    before = before or {"type": "StorySegmentLayer", "visible": True, "parameters": {}}
+    old = before["parameters"]
+    ours = stop.model_dump(
+        exclude_none=True, exclude={"name", "lng", "lat", "text", "bearing"}
+    )
+    zoom = ours.pop("zoom", None)
+    if zoom is None:
+        zoom = ours["zoom"] = old.get("zoom", ZOOM)
+    parameters = {
+        "pitch": PITCH,
+        "transition": {"type": "smooth", "time": 3},
+        **old,
+        "longitude": stop.lng,
+        "latitude": stop.lat,
+        "bearing": stop.bearing,
+        "zoom": zoom,
+        "content": {
+            "contentMode": "map",
+            **(old.get("content") or {}),
+            "markdown": stop.text or "",
+        },
+        "jupytour": ours,
+    }
+    if stop.bearing is None:
+        del parameters["bearing"]
+    return {**before, "name": stop.name, "parameters": parameters}
 
 
 @cache
