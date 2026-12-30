@@ -11,7 +11,7 @@ type Stops = () => Stop[];
 
 export interface TourEvents {
   opened(): void;
-  visit(stop: Stop, stops: Stop[]): void;
+  visit(stop: Stop, stops: Stop[], standing: boolean): void;
   ended(): void;
   unfolded(): void;
   look(stop: Stop): void;
@@ -31,6 +31,7 @@ export class Tour {
   private timer = 0;
   panel?: Panel;
   private isLooking = false;
+  private keepsStanding = false;
 
   constructor(container: HTMLElement, rendermime: IRenderMimeRegistry, events: TourEvents) {
     this.container = container;
@@ -89,6 +90,9 @@ export class Tour {
   }
 
   set looking(looking: boolean) {
+    if (looking && !this.isLooking) {
+      this.keepsStanding = false;
+    }
     this.isLooking = looking;
     this.card.looking = looking;
     this.player.looking = looking;
@@ -106,6 +110,7 @@ export class Tour {
 
   open(source: Stops, index = 0): void {
     this.play(false);
+    this.keepsStanding = false;
     this.keep();
     this.source = source;
     this.stops = source();
@@ -178,6 +183,7 @@ export class Tour {
     const playing = !!this.timer;
     this.index = (this.index + by) % (this.stops.length + 1);
     this.play(playing);
+    this.keepsStanding ||= this.isLooking;
     this.visit();
   }
 
@@ -193,7 +199,7 @@ export class Tour {
     const stop = this.stops[this.index];
     this.card.show(stop, !this.isTouring);
     this.showPlayer();
-    this.events.visit(stop, this.stops);
+    this.events.visit(stop, this.stops, this.keepsStanding);
   }
 
   private play(playing: boolean): void {

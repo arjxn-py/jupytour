@@ -481,7 +481,7 @@ export class Scene {
     return this.isFlat ? { pitch: 0, bearing: 0 } : { pitch: OVERVIEW.pitch, bearing };
   }
 
-  private async afterArrival(move: () => void): Promise<void> {
+  async afterArrival(move: () => void): Promise<void> {
     const { flight } = this;
     await this.arrival;
     if (flight === this.flight) {

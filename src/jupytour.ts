@@ -238,7 +238,7 @@ export class Jupytour {
     this.daylight.moveTo(start);
     this.tour = new Tour(bar, rendermime, {
       opened: touring,
-      visit: (stop, stops) => {
+      visit: (stop, stops, standing) => {
         this.lookNext = false;
         this.hideTitle();
         this.tour.looking = this.scene.isLooking;
@@ -251,6 +251,9 @@ export class Jupytour {
         this.daylight.follow(stop.hour);
         if (stops.some(other => this.isInRange(other) && !this.inSight.has(keyOf(other)))) {
           this.relight();
+        }
+        if (standing) {
+          void this.scene.afterArrival(() => this.lookFrom(stop));
         }
       },
       ended: () => this.hideTitle(),
