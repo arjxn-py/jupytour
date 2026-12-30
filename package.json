@@ -23,6 +23,7 @@
     "@jupyterlab/apputils": "^4.7",
     "@jupyterlab/coreutils": "^6.6",
     "@jupyterlab/launcher": "^4.6",
+    "@jupyterlab/rendermime": "^4.6",
     "@jupyterlab/services": "^7.6",
     "@jupyterlab/settingregistry": "^4.6",
     "@jupyterlab/statedb": "^4.6",

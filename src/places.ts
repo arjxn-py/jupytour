@@ -1,4 +1,4 @@
-import type { IJupyterGISModel } from '@jupytergis/schema';
+import type { IJupyterGISModel, IStorySegmentLayer } from '@jupytergis/schema';
 import { PageConfig } from '@jupyterlab/coreutils';
 
 import type { Stop } from './highlights';
@@ -52,7 +52,22 @@ function isStop(value: unknown): value is Stop {
   return typeof name === 'string' && typeof kind === 'string' && Number.isFinite(lng) && Number.isFinite(lat);
 }
 
-export function savedPlaces({ sharedModel }: IJupyterGISModel): Stop[] {
+function storyStops(model: IJupyterGISModel): Stop[] {
+  return (model.getSelectedStory().story?.storySegments ?? []).flatMap(segment => {
+    const layer = model.getLayer(segment);
+    const { latitude: lat, longitude: lng, zoom, bearing, content } = (layer?.parameters ?? {}) as IStorySegmentLayer;
+    if (!layer || content?.contentMode === 'markdown') {
+      return [];
+    }
+    return [{ name: layer.name, kind: 'Story', lng, lat, zoom, bearing, text: content?.markdown, photo: content?.image, segment }];
+  });
+}
+
+export function savedPlaces(model: IJupyterGISModel): Stop[] {
+  const { sharedModel } = model;
+  if (!isTour(model)) {
+    return storyStops(model);
+  }
   try {
     const saved: unknown = JSON.parse(sharedModel.metadata[KEY] || '[]');
     return Array.isArray(saved) ? saved.filter(isStop) : [];

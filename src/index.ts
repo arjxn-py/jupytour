@@ -9,6 +9,7 @@ import { ILabShell, IRouter, type JupyterFrontEnd, type JupyterFrontEndPlugin } 
 import { Dialog, ICommandPalette, Notification, showDialog } from '@jupyterlab/apputils';
 import { PathExt } from '@jupyterlab/coreutils';
 import { ILauncher } from '@jupyterlab/launcher';
+import { IRenderMimeRegistry } from '@jupyterlab/rendermime';
 import type { Contents } from '@jupyterlab/services';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { IStateDB } from '@jupyterlab/statedb';
@@ -95,11 +96,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
   id: PLUGIN,
   description: 'Tour famous places in 3D, and meet the people you can see across the terrain.',
   autoStart: true,
-  requires: [IJupyterGISDocTracker],
+  requires: [IJupyterGISDocTracker, IRenderMimeRegistry],
   optional: [ILauncher, ICommandPalette, ISettingRegistry, ILabShell, IRouter, IStateDB],
   activate: (
     app: JupyterFrontEnd,
     tracker: IJupyterGISTracker,
+    rendermime: IRenderMimeRegistry,
     launcher: ILauncher | null,
     palette: ICommandPalette | null,
     settings: ISettingRegistry | null,
@@ -171,6 +173,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         model,
         // JupyterGIS gives all maps without a file the same name.
         path: PathExt.extname(model.filePath) ? contents.localPath(model.filePath) : UUID.uuid4(),
+        rendermime,
         serverSettings: serviceManager.serverSettings,
         imagery: { ...IMAGERY, ...(custom?.get('imagery').composite as Partial<Imagery>) },
         resume,

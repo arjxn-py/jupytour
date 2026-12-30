@@ -1,3 +1,4 @@
+import type { Stop } from './highlights';
 import type { Place } from './terrain';
 
 export interface Article {
@@ -72,8 +73,8 @@ async function fetchArticles(titles: string[]): Promise<Map<string, Article>> {
   );
 }
 
-export function read(titles: (string | undefined)[]): Promise<Article | undefined>[] {
-  const wanted = titles.filter(title => title !== undefined);
+export function read(stops: Pick<Stop, 'title' | 'photo'>[]): Promise<Partial<Article> | undefined>[] {
+  const wanted = stops.map(({ title }) => title).filter(title => title !== undefined);
   const missing = [...new Set(wanted)].filter(title => !articles.has(title));
   for (let i = 0; i < missing.length; i += BATCH) {
     const batch = missing.slice(i, i + BATCH);
@@ -84,11 +85,13 @@ export function read(titles: (string | undefined)[]): Promise<Article | undefine
       articles.set(title, article);
     }
   }
-  return titles.map(async title => {
+  return stops.map(async ({ title, photo }) => {
+    const own = photo ? { photo: { url: photo, credit: photo } } : undefined;
     try {
-      return title && (await articles.get(title)) || undefined;
+      const article = title && (await articles.get(title));
+      return article ? { ...article, ...own } : own;
     } catch {
-      return undefined;
+      return own;
     }
   });
 }

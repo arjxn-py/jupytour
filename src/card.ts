@@ -1,3 +1,4 @@
+import type { IRenderMimeRegistry } from '@jupyterlab/rendermime';
 import { closeIcon } from '@jupyterlab/ui-components';
 
 import type { Stop } from './highlights';
@@ -21,7 +22,7 @@ const TEMPLATE = `
       <button type="button" class="jp-Jupytour-unfold"></button>
       <small></small>
       <p class="jp-Jupytour-verdict" role="status"></p>
-      <p class="jp-Jupytour-cardText"></p>
+      <div class="jp-Jupytour-cardText"></div>
       <a class="jp-Jupytour-article" target="_blank" rel="noopener">Read more on Wikipedia</a>
     </div>
     <div class="jp-Jupytour-cardActions">
@@ -40,9 +41,11 @@ const TEMPLATE = `
 export class Card {
   private readonly node = element('visitCard');
   private readonly events: CardEvents;
+  private readonly rendermime: IRenderMimeRegistry;
   private stop?: Stop;
 
-  constructor(container: HTMLElement, events: CardEvents) {
+  constructor(container: HTMLElement, rendermime: IRenderMimeRegistry, events: CardEvents) {
+    this.rendermime = rendermime;
     this.events = events;
     this.node.innerHTML = TEMPLATE;
     this.node.hidden = true;
@@ -62,11 +65,10 @@ export class Card {
     this.node.querySelector('h2')!.textContent = stop.name;
     this.node.querySelector('small')!.textContent = stop.kind;
     this.node.classList.toggle('jp-mod-stop', !isAlone);
-    this.fill();
-    this.find('cardText').textContent = stop.text ?? '';
-    void read([stop.title])[0].then(article => {
+    this.fill(stop);
+    void read([stop])[0].then(article => {
       if (this.stop === stop && article) {
-        this.fill({ ...article, text: stop.text ?? article.text });
+        this.fill(stop, article);
       }
     });
   }
@@ -127,15 +129,25 @@ export class Card {
     this.find('cardLook').textContent = looking ? 'Back to the map' : 'Stand here';
   }
 
-  private fill(article?: Article): void {
+  private fill(stop: Stop, article?: Partial<Article>): void {
     const photo = this.find('cardPhoto') as HTMLAnchorElement;
     const link = this.find('article') as HTMLAnchorElement;
-    this.find('cardText').textContent = article?.text ?? '';
+    if (stop.segment) {
+      this.write(stop.text ?? '');
+    } else {
+      this.find('cardText').textContent = stop.text ?? article?.text ?? '';
+    }
     link.href = article?.url ?? '';
-    link.hidden = !article;
+    link.hidden = !article?.url;
     photo.href = article?.photo?.credit ?? '';
     photo.hidden = !article?.photo;
     photo.style.backgroundImage = article?.photo ? `url("${article.photo.url}")` : '';
+  }
+
+  private write(markdown: string): void {
+    const renderer = this.rendermime.createRenderer('text/markdown');
+    void renderer.renderModel(this.rendermime.createModel({ data: { 'text/markdown': markdown } }));
+    this.find('cardText').replaceChildren(renderer.node);
   }
 
   private find(name: string): HTMLElement {

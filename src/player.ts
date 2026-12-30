@@ -78,7 +78,7 @@ export class Player {
     this.label();
     const photo = this.find('photo');
     photo.style.backgroundImage = '';
-    void read([stop.title])[0].then(article => {
+    void read([stop])[0].then(article => {
       if (this.stop === stop && article?.photo) {
         photo.style.backgroundImage = `url("${article.photo.url}")`;
       }

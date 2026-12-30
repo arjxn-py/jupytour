@@ -73,6 +73,7 @@ export class Tray {
   private isLooking = false;
   private isPaused = false;
   isMine = false;
+  isStory = false;
 
   constructor(container: HTMLElement, events: TrayEvents) {
     this.events = events;
@@ -181,7 +182,7 @@ export class Tray {
   private list(): void {
     const { isMine, highlights } = this;
     const stops = this.touring.length > 1 ? this.touring : isMine ? this.mine : highlights;
-    const articles = read(stops.map(({ title }) => title));
+    const articles = read(stops);
     const { length } = isMine ? this.mine : highlights;
     const tour = this.find('tour');
     tour.innerHTML = `${PLAY} Tour ${length} ${isMine ? 'stops' : 'places'}`;
@@ -198,15 +199,15 @@ export class Tray {
     this.find('empty').textContent = EMPTY[isMine ? 'mine' : this.empty];
     this.find('more').hidden = isMine || highlights.length <= FEW;
     this.find('more').textContent = this.expanded ? 'Show fewer' : `All ${highlights.length}`;
-    this.find('add').hidden = !isMine && !this.isLooking;
+    this.find('add').hidden = this.isStory || (!isMine && !this.isLooking);
   }
 
   private tile(
     { inSight, ...stop }: ListedStop,
     index: number,
-    article: Promise<Article | undefined>
+    article: Promise<Partial<Article> | undefined>
   ): HTMLElement {
-    const { isMine } = this;
+    const { isMine, isStory } = this;
     const item = document.createElement('li');
     const visit = document.createElement('button');
     const photo = document.createElement('span');
@@ -214,7 +215,7 @@ export class Tray {
     visit.type = 'button';
     visit.className = 'jp-Jupytour-visit';
     visit.title = `${stop.name}, ${stop.kind}${
-      isMine ? '. Drag to change the order.'
+      isMine && !isStory ? '. Drag to change the order.'
       : inSight ? '. You can see it from here.'
       : ''
     }`;
@@ -243,6 +244,9 @@ export class Tray {
       item.append(node);
     };
     item.append(visit);
+    if (isStory) {
+      return item;
+    }
     if (isMine) {
       button('edit', editIcon.svgstr, 'Edit this stop', () => this.events.editPlace(stop));
       item.draggable = true;
