@@ -15,7 +15,7 @@ import {
 } from './terrain';
 import { covers } from './buildings';
 import { Downloads } from './downloads';
-import { zoomFor, type Climb, type Stop } from './highlights';
+import { frame, type Climb, type Stop } from './highlights';
 import { Horizon, type Seen } from './horizon';
 import { Inset } from './inset';
 import type { Footing, LightResult } from './light.worker';
@@ -156,11 +156,11 @@ export class Scene {
     this.fieldOfView = map.getVerticalFieldOfView();
     this.heading = { bearing: map.getBearing(), pitch: LEVEL };
     this.view = new View(map);
-    const downloads = new Downloads(() => project(this.landing?.place ?? map.getCenter()));
-    this.models = new Models(map, downloads);
+    const here = () => project(this.landing?.place ?? map.getCenter());
+    this.models = new Models(map, new Downloads(here));
     this.removeScenery = addScenery(this.view, this.models, this.sky, {
       imagery,
-      downloads,
+      downloads: new Downloads(here),
       canRaise: events.canStand,
       isGlobe: events.isGlobe,
       finestPhotos: () => this.landing?.finestPhotos ?? Infinity
@@ -464,8 +464,7 @@ export class Scene {
     const arrive = this.models.goTo(stop);
     map.setCenterClampedToGround(true);
     const camera = {
-      center: stop,
-      zoom: zoomFor(stop),
+      ...frame(stop, map.getContainer()),
       pitch: OVERVIEW.pitch,
       bearing: stop.bearing ?? map.getBearing()
     };
