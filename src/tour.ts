@@ -33,14 +33,14 @@ export class Tour {
   private isLooking = false;
   private keepsStanding = false;
 
-  constructor(container: HTMLElement, rendermime: IRenderMimeRegistry, events: TourEvents) {
+  constructor(container: HTMLElement, rendermime: IRenderMimeRegistry, isReading: boolean, events: TourEvents) {
     this.container = container;
     this.events = events;
     const look = () => {
       this.play(false);
       events.look(this.stops[this.index]);
     };
-    this.card = new Card(container, rendermime, {
+    this.card = new Card(container, rendermime, isReading, {
       again: () => {
         this.step(1);
         this.player.focus();
@@ -49,7 +49,7 @@ export class Tour {
       goTo: events.goTo,
       close: () => this.pause()
     });
-    this.player = new Player(container, {
+    this.player = new Player(container, isReading, {
       unfold: panel => {
         this.panel = panel === this.panel ? undefined : panel;
         this.player.panel = this.panel;

@@ -87,8 +87,8 @@ export function climbFor(stop: Stop): Climb | undefined {
     : undefined;
 }
 
-export function wayBack(stop?: Stop): string {
-  return stop?.segment ? 'Back to the story' : 'Back to the map';
+export function wayBack(isReading: boolean): string {
+  return isReading ? 'Back to the story' : 'Back to the map';
 }
 
 export function nameOf(title: string): string {

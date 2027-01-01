@@ -156,7 +156,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
       return button.accept;
     };
 
-    const start = async (widget: IJupyterGISWidget, resume: boolean, inView: boolean): Promise<void> => {
+    const start = async (
+      widget: IJupyterGISWidget,
+      resume: boolean,
+      inView: boolean,
+      isReading: boolean
+    ): Promise<void> => {
       const { model } = widget;
       const [{ Jupytour }, map, custom] = await Promise.all([
         import('./jupytour'),
@@ -183,6 +188,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
         imagery: { ...IMAGERY, ...(custom?.get('imagery').composite as Partial<Imagery>) },
         resume,
         inView,
+        isReading,
         inNotebook,
         toggleJupyter:
           jupyter && !inNotebook ?
@@ -218,7 +224,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       }
     };
 
-    const open = async (widget: IJupyterGISWidget, resume = false): Promise<void> => {
+    const open = async (widget: IJupyterGISWidget, resume = false, isReading = false): Promise<void> => {
       const { model } = widget;
       if (starting.has(widget)) {
         return;
@@ -232,7 +238,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
           if (inView) {
             await hideJupyter(widget);
           }
-          await start(widget, resume, inView);
+          await start(widget, resume, inView, isReading);
         }
       } finally {
         starting.delete(widget);
@@ -302,9 +308,13 @@ const plugin: JupyterFrontEndPlugin<void> = {
       label: 'Stand here',
       isVisible: args => {
         const widget = withId(args);
-        return !!widget && !running.has(widget) && !isTour(widget.model) && storyStops(widget.model).length > 0;
+        if (!widget || running.has(widget) || isTour(widget.model)) {
+          return false;
+        }
+        const segment = widget.model.getSelectedStorySegmentId();
+        return storyStops(widget.model).some(stop => stop.segment === segment);
       },
-      execute: args => open(withId(args)!)
+      execute: args => open(withId(args)!, false, true)
     });
 
     commands.addCommand(CREATE, {
@@ -355,6 +365,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
       const button = new CommandToolbarButton({ commands, id: TOGGLE, label: 'Jupytour' });
       widget.toolbar.insertBefore('separator2', 'jupytour', button);
       widget.model.sharedModel.storyMapsChanged.connect(refresh);
+      widget.model.currentSegmentIndexChanged.connect(refresh);
       void waitFor(widget, isAny).then(map => {
         if (map) {
           const stand = new CommandToolbarButton({ commands, id: STAND, args: { id: widget.id } });

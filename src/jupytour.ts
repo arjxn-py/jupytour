@@ -65,6 +65,7 @@ export interface JupytourOptions {
   imagery: Imagery;
   resume: boolean;
   inView: boolean;
+  isReading: boolean;
   inNotebook: boolean;
   toggleJupyter?(): void;
   touring(): void;
@@ -122,7 +123,7 @@ export class Jupytour {
   private readonly title = element('title');
 
   constructor(options: JupytourOptions) {
-    const { map, model, path, rendermime, serverSettings, imagery, resume, inView, inNotebook, toggleJupyter, touring, stopped } = options;
+    const { map, model, path, rendermime, serverSettings, imagery, resume, inView, isReading, inNotebook, toggleJupyter, touring, stopped } = options;
     this.map = map;
     this.model = model;
     this.camera = {
@@ -145,7 +146,7 @@ export class Jupytour {
     this.showPanels = () => model.setUIState({ leftPanelOpen, rightPanelOpen });
     this.stopped = stopped;
     this.story = this.storyIndex();
-    this.controls.classList.toggle('jp-mod-story', this.story >= 0);
+    this.controls.classList.toggle('jp-mod-story', isReading);
     this.inNotebook = inNotebook;
     this.storageKey = `jupytour:${path}`;
     const isNew = !localStorage.getItem(this.storageKey);
@@ -203,7 +204,7 @@ export class Jupytour {
       isTouring: () => this.tour.isOpen,
       step: by => this.step(by),
       stand: (target, name = null, climb) => {
-        if (this.story < 0) {
+        if (!isReading) {
           this.tour.pause();
         }
         void this.standAt(target, name, climb);
@@ -225,7 +226,7 @@ export class Jupytour {
           this.showTitle();
         }
       },
-      leave: this.story < 0 ? undefined : () => this.stop(),
+      leave: isReading ? () => this.stop() : undefined,
       look: looking => {
         this.lookNext &&= looking;
         this.tray.looking = looking;
@@ -243,7 +244,7 @@ export class Jupytour {
     });
     this.daylight = new Daylight(this.heights.node, sun => (this.scene.sun = sun), start.hour);
     this.daylight.moveTo(start);
-    this.tour = new Tour(bar, rendermime, {
+    this.tour = new Tour(bar, rendermime, isReading, {
       opened: touring,
       visit: (stop, stops, standing) => {
         this.lookNext = false;
@@ -263,7 +264,7 @@ export class Jupytour {
       },
       ended: () => {
         this.hideTitle();
-        if (this.story >= 0) {
+        if (isReading) {
           this.stop();
         }
       },
@@ -271,7 +272,7 @@ export class Jupytour {
         this.hideTitle();
         this.tray.showCurrent();
       },
-      look: stop => (stop.segment ? this.stop() : this.lookFrom(stop)),
+      look: stop => (isReading ? this.stop() : this.lookFrom(stop)),
       goTo: destination => this.goTo(destination),
       closed: () => {
         this.hideTitle();
@@ -286,7 +287,8 @@ export class Jupytour {
     this.isTitled = this.menus.titled = TITLES in model.sharedModel.metadata;
     this.scene.entrance = this.menus.entrance = isStill() ? 'none' : 'rise';
     model.sharedMetadataChanged.connect(this.showSaved, this);
-    this.tray.isMine = this.saved().length > 1;
+    this.tray.isStory = this.story >= 0;
+    this.tray.isMine = this.tray.isStory || this.saved().length > 1;
     this.showSaved();
     this.connection = new Connection(
       serverSettings,
@@ -303,8 +305,8 @@ export class Jupytour {
     if (start.pitch !== undefined) {
       this.scene.look(undefined, 0, start.pitch);
     }
-    if (this.story >= 0) {
-      this.tour.open(this.saved, this.story, true);
+    if (this.tray.isStory) {
+      this.tour.open(this.saved, this.story, isReading);
     } else if (isNew && inView) {
       this.tray.welcome();
     } else if (isNew && this.camera.zoom! < CLOSE_ZOOM) {
