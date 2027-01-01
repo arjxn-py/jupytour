@@ -118,6 +118,10 @@ export class Menus {
     this.find<HTMLSelectElement>('entrance').value = entrance;
   }
 
+  set titled(shown: boolean) {
+    this.find<HTMLInputElement>('titles').checked = shown;
+  }
+
   set satellite(shown: boolean) {
     this.find<HTMLInputElement>('satellite').checked = shown;
   }

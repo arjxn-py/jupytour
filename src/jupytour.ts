@@ -17,7 +17,7 @@ import type { Footing, LightRequest, LightResult, LoadRequest } from './light.wo
 import { Menus } from './menus';
 import { Message } from './message';
 import { monumentOf } from './monuments';
-import { KEEPS_PLACES, PARIS, isSame, nearestDestination, savePlaces, savedPlaces, type Destination } from './places';
+import { KEEPS_PLACES, PARIS, TITLES, isSame, nearestDestination, savePlaces, savedPlaces, type Destination } from './places';
 import { element } from './pin';
 import { hidePosition } from './privacy';
 import type { FromServer, Person } from './protocol';
@@ -283,6 +283,7 @@ export class Jupytour {
     });
     this.hideCredits = showCredits(this.controls, map);
     this.scene.satellite = this.menus.satellite = satellite;
+    this.isTitled = this.menus.titled = TITLES in model.sharedModel.metadata;
     this.scene.entrance = this.menus.entrance = isStill() ? 'none' : 'rise';
     model.sharedMetadataChanged.connect(this.showSaved, this);
     this.tray.isMine = this.saved().length > 1;

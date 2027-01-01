@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "0.6.0",
+  "layers": {},
+  "sources": {},
+  "stories": {},
+  "viewState": {},
+  "layerTree": [],
+  "metadata": {
+    "jupytourPlaces": "[{\"name\":\"Qutb Minar\",\"kind\":\"Tower\",\"title\":\"Qutb Minar\",\"text\":\"73 metres of red stone.\",\"bearing\":115,\"hour\":0.03,\"lng\":77.18545,\"lat\":28.52442},{\"name\":\"Purana Qila\",\"kind\":\"Castle\",\"title\":\"Purana Qila\",\"text\":\"Emperor Humayun fell down the stairs here.\",\"bearing\":20,\"hour\":0.12,\"lng\":77.24231,\"lat\":28.60886},{\"name\":\"Humayun's Tomb\",\"kind\":\"Tomb\",\"title\":\"Humayun's tomb\",\"text\":\"And this was built for him.\",\"bearing\":0,\"hour\":0.22,\"lng\":77.25065,\"lat\":28.59329},{\"name\":\"Red Fort\",\"kind\":\"Castle\",\"title\":\"Red Fort\",\"text\":\"Shah Jahan moved his capital here from Agra.\",\"bearing\":75,\"hour\":0.33,\"lng\":77.23836,\"lat\":28.65593},{\"name\":\"Jama Masjid\",\"kind\":\"Mosque\",\"title\":\"Jama Masjid, Delhi\",\"text\":\"The heart of his new city.\",\"bearing\":265,\"hour\":0.44,\"lng\":77.23296,\"lat\":28.65067},{\"name\":\"Jantar Mantar\",\"kind\":\"Monument\",\"title\":\"Jantar Mantar, New Delhi\",\"text\":\"A sundial as tall as 7 floors.\",\"bearing\":330,\"hour\":0.55,\"lng\":77.2166,\"lat\":28.62703},{\"name\":\"Gurdwara Bangla Sahib\",\"kind\":\"Temple\",\"title\":\"Gurdwara Bangla Sahib\",\"text\":\"Guru Har Krishan stayed here.\",\"bearing\":0,\"hour\":0.65,\"lng\":77.20909,\"lat\":28.62631},{\"name\":\"New Delhi\",\"kind\":\"Palace\",\"title\":\"Rashtrapati Bhavan\",\"text\":\"A new capital, next to the old one.\",\"year\":1931,\"bearing\":273,\"hour\":0.76,\"lng\":77.19953,\"lat\":28.61437},{\"name\":\"India Gate\",\"kind\":\"Arch\",\"title\":\"India Gate\",\"bearing\":273,\"hour\":0.88,\"lng\":77.22949,\"lat\":28.61293},{\"name\":\"Connaught Place\",\"kind\":\"Landmark\",\"title\":\"Connaught Place, New Delhi\",\"bearing\":15,\"hour\":0.97,\"lng\":77.2197,\"lat\":28.6328},{\"name\":\"Lotus Temple\",\"kind\":\"Temple\",\"title\":\"Lotus Temple\",\"text\":\"Where would you stand?\",\"bearing\":245,\"hour\":1.03,\"lng\":77.25862,\"lat\":28.55336}]",
+    "jupytourTitles": "true"
+  },
+  "options": {
+    "mapAdapter": "maplibre",
+    "latitude": 28.52442,
+    "longitude": 77.18545,
+    "zoom": 14,
+    "bearing": 115,
+    "pitch": 58,
+    "extent": null,
+    "projection": "EPSG:3857"
+  }
+}
